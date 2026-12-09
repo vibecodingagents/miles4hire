@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin — Miles4Hire</title>
+<link rel="icon" href="/assets/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+
+<!-- ============ Login ============ -->
+<div class="login" id="login" hidden>
+  <form class="login__card" id="login-form">
+    <img class="login__logo" src="/assets/img/logo.png" alt="Miles4Hire" width="185" height="26">
+    <h1>Admin sign in</h1>
+    <p class="muted">Manage cars, prices, options and campaign analytics.</p>
+    <label for="login-pass">Password</label>
+    <input type="password" id="login-pass" autocomplete="current-password" required>
+    <button type="submit" class="btn btn--gold btn--block">Sign in</button>
+    <p class="form-error" id="login-error" role="alert"></p>
+  </form>
+</div>
+
+<!-- ============ App ============ -->
+<div class="app" id="app" hidden>
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="topbar__brand" href="/" target="_blank" rel="noopener" aria-label="Open the website"><img src="/assets/img/logo.png" alt="Miles4Hire" width="160" height="22"><span>Admin</span></a>
+      <nav class="tabs" role="tablist" aria-label="Admin sections">
+        <button type="button" class="tab" role="tab" data-tab="cars" aria-selected="true">Cars</button>
+        <button type="button" class="tab" role="tab" data-tab="offers" aria-selected="false">Offers</button>
+        <button type="button" class="tab" role="tab" data-tab="options" aria-selected="false">Options</button>
+        <button type="button" class="tab" role="tab" data-tab="analytics" aria-selected="false">Analytics</button>
+        <button type="button" class="tab" role="tab" data-tab="links" aria-selected="false">Campaign links</button>
+      </nav>
+      <div class="topbar__actions">
+        <a class="btn btn--ghost btn--sm" href="/" target="_blank" rel="noopener">View site</a>
+        <button type="button" class="btn btn--ghost btn--sm" id="logout">Log out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- Cars -->
+    <section class="panel" id="tab-cars" role="tabpanel">
+      <div class="panel__head">
+        <div>
+          <h1>Cars</h1>
+          <p class="muted" id="cars-summary">Loading…</p>
+        </div>
+        <button type="button" class="btn btn--gold" id="add-car">+ Add a car</button>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="car-search" placeholder="Search cars…" aria-label="Search cars">
+        <select id="car-filter" aria-label="Show">
+          <option value="">All cars</option>
+          <option value="visible">Visible on website</option>
+          <option value="hidden">Hidden</option>
+        </select>
+      </div>
+      <div class="car-list" id="car-list"></div>
+      <p class="hint">Use ↑ ↓ to change the order cars appear on the website. Hidden cars keep their details but disappear from the site.</p>
+    </section>
+
+    <!-- Offers -->
+    <section class="panel" id="tab-offers" role="tabpanel" hidden>
+      <div class="panel__head">
+        <div>
+          <h1>Offers</h1>
+          <p class="muted">Discounts and promo codes. Live offers appear in the site banner, on car pages and on the Offers page, and are applied in the booking form.</p>
+        </div>
+        <button type="button" class="btn btn--gold" id="add-offer">+ New offer</button>
+      </div>
+      <div class="offer-list" id="offer-list"></div>
+      <p class="hint">Tip: to tie an offer to a campaign, give it a code and add <code>offer=CODE</code> to the campaign link (the Campaign links tab can do this for you). Visitors who arrive by that link get the code filled in automatically.</p>
+    </section>
+
+    <!-- Options -->
+    <section class="panel" id="tab-options" role="tabpanel" hidden>
+      <div class="panel__head">
+        <div>
+          <h1>Options</h1>
+          <p class="muted">The choices you can pick from when adding or editing a car.</p>
+        </div>
+        <button type="button" class="btn btn--gold" id="save-options">Save options</button>
+      </div>
+      <div class="options-grid">
+        <div class="card"><h2>Categories</h2><p class="muted">Shown as tabs on the Fleet and Pricing pages.</p><div class="chips-edit" data-list="categories"></div></div>
+        <div class="card"><h2>Fuel types</h2><p class="muted">e.g. Petrol, Diesel, Petrol / CNG.</p><div class="chips-edit" data-list="fuels"></div></div>
+        <div class="card"><h2>Transmissions</h2><p class="muted">e.g. Manual, Automatic, Manual / Auto.</p><div class="chips-edit" data-list="transmissions"></div></div>
+        <div class="card"><h2>Badges</h2><p class="muted">The label on a car's photo. “Popular” shows orange, “Adventure” navy, others gold.</p><div class="chips-edit" data-list="badges"></div></div>
+        <div class="card"><h2>WhatsApp number</h2><p class="muted">Where booking requests are sent. Include the country code, e.g. 917022083769.</p>
+          <input id="opt-whatsapp" inputmode="numeric" autocomplete="off" aria-label="WhatsApp number"></div>
+      </div>
+    </section>
+
+    <!-- Analytics -->
+    <section class="panel" id="tab-analytics" role="tabpanel" hidden>
+      <div class="panel__head">
+        <div>
+          <h1>Analytics</h1>
+          <p class="muted">Visits, booking requests and clicks — by campaign and by car. No cookies or personal data are stored.</p>
+        </div>
+      </div>
+      <div class="filters" aria-label="Analytics filters">
+        <label>Date range
+          <select id="st-days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select>
+        </label>
+        <label>Campaign
+          <select id="st-source"><option value="">All campaigns</option></select>
+        </label>
+      </div>
+      <div class="stats-body" id="stats-body">
+        <div class="kpis" id="kpis"></div>
+        <div class="charts">
+          <div class="card chart-card"><h2>Visits</h2><p class="muted chart-sub" id="visits-sub"></p><div class="chart" id="chart-visits"></div></div>
+          <div class="card chart-card"><h2>Booking requests</h2><p class="muted chart-sub" id="books-sub"></p><div class="chart" id="chart-books"></div></div>
+        </div>
+        <details class="card table-view"><summary>See these numbers as a table</summary><div class="table-wrap" id="daily-table"></div></details>
+        <div class="card">
+          <h2>Campaigns</h2>
+          <p class="muted">Where visitors came from. Click a row to see only that campaign. Tag your ad links on the <a href="#" data-goto="links">Campaign links</a> tab.</p>
+          <div class="table-wrap" id="sources-table"></div>
+        </div>
+        <div class="two-col">
+          <div class="card"><h2>Cars</h2><p class="muted">Car page views and booking requests per car.</p><div class="table-wrap" id="cars-table"></div></div>
+          <div class="card"><h2>Pages</h2><p class="muted">Most viewed pages.</p><div class="table-wrap" id="pages-table"></div></div>
+        </div>
+      </div>
+      <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+    </section>
+
+    <!-- Campaign links -->
+    <section class="panel" id="tab-links" role="tabpanel" hidden>
+      <div class="panel__head">
+        <div>
+          <h1>Campaign links</h1>
+          <p class="muted">Build a tagged link for each ad, post or message. Visits and bookings from it show up under its name in Analytics.</p>
+        </div>
+      </div>
+      <div class="card link-builder">
+        <form class="lb-form" id="lb-form">
+          <label>Landing page<select id="lb-page"></select></label>
+          <label>Source<select id="lb-source">
+            <option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="google">Google</option>
+            <option value="whatsapp">WhatsApp</option><option value="youtube">YouTube</option><option value="sms">SMS</option>
+            <option value="email">Email</option><option value="qr">QR code / print</option><option value="other">Other…</option>
+          </select></label>
+          <label id="lb-other-wrap" hidden>Source name<input id="lb-other" placeholder="e.g. justdial"></label>
+          <label>Type<select id="lb-medium">
+            <option value="paid-social">Paid social ad</option><option value="social">Organic post</option><option value="cpc">Search ad (CPC)</option>
+            <option value="message">Message / broadcast</option><option value="email">Email</option><option value="offline">Offline / print</option><option value="referral">Partner / referral</option>
+          </select></label>
+          <label class="lb-wide">Campaign name<input id="lb-campaign" placeholder="e.g. diwali-thar" maxlength="40" required></label>
+          <label class="lb-wide">Apply an offer code (optional)<select id="lb-offer"><option value="">No offer</option></select></label>
+        </form>
+        <div class="lb-result">
+          <span class="lb-label">Your link</span>
+          <code id="lb-url"></code>
+          <div class="lb-actions">
+            <button type="button" class="btn btn--gold" id="lb-copy">Copy link</button>
+            <a class="btn btn--ghost" id="lb-open" href="#" target="_blank" rel="noopener">Open</a>
+          </div>
+          <p class="muted" id="lb-note"></p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Car page links</h2>
+        <p class="muted">Every car has its own page — ideal as an ad's landing page.</p>
+        <div class="table-wrap" id="car-links"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ Car editor ============ -->
+<dialog class="dialog" id="car-dialog" aria-labelledby="car-dialog-title">
+  <form class="editor" id="car-form" method="dialog" novalidate>
+    <div class="editor__head">
+      <h2 id="car-dialog-title">Add a car</h2>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Close">&times;</button>
+    </div>
+    <div class="editor__body">
+      <div class="photo-field">
+        <div class="photo-preview" id="photo-preview"><span>No photo yet</span></div>
+        <div>
+          <label class="btn btn--ghost btn--sm file-btn">Upload photo<input type="file" id="car-photo" accept="image/jpeg,image/png,image/webp,image/avif"></label>
+          <p class="muted small">A side or ¾ view on a plain or transparent background looks best. Large photos are resized automatically.</p>
+          <p class="small" id="photo-status" role="status"></p>
+        </div>
+      </div>
+      <div class="field-grid">
+        <label class="span-2">Car name <i>*</i><input id="f-name" maxlength="60" required placeholder="e.g. Hyundai Creta"></label>
+        <label>Category <i>*</i><select id="f-category" required></select></label>
+        <label>Seats <i>*</i><input id="f-seats" type="number" min="1" max="20" required></label>
+        <label>Fuel <i>*</i><select id="f-fuel" required></select></label>
+        <label>Transmission <i>*</i><select id="f-transmission" required></select></label>
+      </div>
+      <fieldset class="prices">
+        <legend>Prices (₹, GST inclusive)</legend>
+        <label>12 hours<input id="f-p0" inputmode="numeric" required></label>
+        <label>24 hours<input id="f-p1" inputmode="numeric" required></label>
+        <label>5 days<input id="f-p2" inputmode="numeric" required></label>
+        <label>10 days<input id="f-p3" inputmode="numeric" required></label>
+        <label>30 days<input id="f-p4" inputmode="numeric" placeholder="On request"></label>
+      </fieldset>
+      <div class="field-grid">
+        <label>Badge<select id="f-badge"></select></label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="f-active"> Visible on website</label>
+          <label class="check"><input type="checkbox" id="f-pick"> Show in Editor's Picks</label>
+        </div>
+      </div>
+      <p class="form-error" id="car-error" role="alert"></p>
+    </div>
+    <div class="editor__foot">
+      <button type="button" class="btn btn--danger-ghost" id="car-delete" hidden>Delete car</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn btn--ghost" data-dialog-close>Cancel</button>
+      <button type="submit" class="btn btn--gold" id="car-save">Save car</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ============ Offer editor ============ -->
+<dialog class="dialog" id="offer-dialog" aria-labelledby="offer-dialog-title">
+  <form class="editor" id="offer-form" method="dialog" novalidate>
+    <div class="editor__head">
+      <h2 id="offer-dialog-title">New offer</h2>
+      <button type="button" class="icon-btn" data-offer-close aria-label="Close">&times;</button>
+    </div>
+    <div class="editor__body">
+      <div class="field-grid">
+        <label class="span-2">Offer title <i>*</i><input id="o-title" maxlength="60" required placeholder="e.g. Diwali Weekend Offer"></label>
+        <label class="span-2">Short description<input id="o-details" maxlength="160" placeholder="e.g. Celebrate with a road trip — limited cars available"></label>
+        <label>Discount type<select id="o-kind"><option value="percent">% off</option><option value="flat">₹ off (flat amount)</option></select></label>
+        <label><span id="o-value-label">Discount %</span> <i>*</i><input id="o-value" inputmode="numeric" required placeholder="10"></label>
+        <label>Applies to<select id="o-scope"><option value="all">All cars</option><option value="category">One category</option><option value="car">One car</option></select></label>
+        <label id="o-target-wrap" hidden><span id="o-target-label">Category</span><select id="o-target"></select></label>
+        <label>Minimum rental (days)<input id="o-min" inputmode="numeric" placeholder="Any length"></label>
+        <label>Promo code<input id="o-code" maxlength="20" placeholder="Leave empty = automatic" autocapitalize="characters"></label>
+        <label>Starts on<input type="date" id="o-start"></label>
+        <label>Ends on<input type="date" id="o-end"></label>
+      </div>
+      <div class="checks checks--row">
+        <label class="check"><input type="checkbox" id="o-active"> Offer is on</label>
+        <label class="check"><input type="checkbox" id="o-banner"> Show in the site banner and on the Offers page</label>
+      </div>
+      <p class="muted small">No code = applied automatically to every eligible booking. With a code and the banner off, it's a private code you share yourself (in ads, WhatsApp or SMS).</p>
+      <p class="form-error" id="offer-error" role="alert"></p>
+    </div>
+    <div class="editor__foot">
+      <button type="button" class="btn btn--danger-ghost" id="offer-delete" hidden>Delete offer</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn btn--ghost" data-offer-close>Cancel</button>
+      <button type="submit" class="btn btn--gold" id="offer-save">Save offer</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/admin/admin.js"></script>
+</body>
+</html>

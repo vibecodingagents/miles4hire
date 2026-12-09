@@ -2,11 +2,14 @@
 bakes the car cards into the HTML from assets/js/cars.js, so the site shows its
 full content even before (or without) JavaScript.
 
+Also writes templates/car.html (the worker fills it in for every /cars/<id> page),
+404.html, and 1200x630 share images for the built-in cars (assets/img/og/).
+
 Run after editing cars.js or any page text:   python3 scripts/build.py
 """
 import json, os, re
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..") + os.sep
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public") + os.sep
 
 
 def load_cars():
@@ -39,7 +42,7 @@ IG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1
 FB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3.5h-2.5A3.5 3.5 0 0 0 9 7v3H6.5v3.5H9v7h3.5v-7H15l.5-3.5h-3V7.5c0-.6.4-1 1-1H15z"/></svg>'
 LI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5v10M5 5.2v.1M10 19.5v-10M10 13.5c0-2.4 1.6-4 3.7-4s3.3 1.4 3.3 4v6"/></svg>'
 
-NAV = [("fleet", "Fleet", "fleet.html"), ("pricing", "Pricing", "pricing.html"), ("about", "About", "about.html"), ("contact", "Contact", "contact.html")]
+NAV = [("fleet", "Fleet", "fleet.html"), ("pricing", "Pricing", "pricing.html"), ("offers", "Offers", "offers.html"), ("about", "About", "about.html"), ("contact", "Contact", "contact.html")]
 
 # ---------------------------------------------------------------- car cards (mirror assets/js/main.js)
 SEATS_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.5c2 .2 3.4 1.6 4 4"/></svg>'
@@ -67,9 +70,21 @@ def badge_cls(b):
     return {"Popular": "badge badge--orange", "Adventure": "badge badge--navy"}.get(b, "badge")
 
 
+def car_img(c):
+    return c.get("image") or f'assets/img/cars/{c["id"]}.webp'
+
+
+def car_url(c):
+    return f'cars/{c["id"]}'
+
+
 def media(c, extra=""):
-    return (f'<div class="car-card__media"><img src="assets/img/cars/{c["id"]}.webp" alt="{esc(c["name"])} self-drive rental in Bangalore" '
-            f'loading="lazy" decoding="async" width="480" height="270">{extra}</div>')
+    return (f'<div class="car-card__media"><a href="{car_url(c)}" tabindex="-1" aria-hidden="true"><img src="{car_img(c)}" alt="{esc(c["name"])} self-drive rental in Bangalore" '
+            f'loading="lazy" decoding="async" width="480" height="270"></a>{extra}</div>')
+
+
+def car_name(c):
+    return f'<h3 class="car-card__name"><a href="{car_url(c)}">{esc(c["name"])}</a></h3>'
 
 
 def book(c, label):
@@ -89,7 +104,7 @@ def icon_specs(c):
 def home_card(c):
     p = c["prices"]
     return (f'<article class="car-card reveal" data-category="{c["category"]}">' + media(c, f'<span class="tag">{c["category"]}</span>') +
-            f'<div class="car-card__body"><h3 class="car-card__name">{esc(c["name"])}</h3>' + dot_specs(c) +
+            f'<div class="car-card__body">' + car_name(c) + dot_specs(c) +
             f'<div class="price-box"><div><small>12 Hours</small><strong>{inr(p[0])}</strong></div>'
             f'<div class="is-hl"><small>24 Hours</small><strong>{inr(p[1])}</strong></div>'
             f'<div><small>5 Days</small><strong>{inr(p[2])}</strong></div>'
@@ -102,7 +117,7 @@ def fleet_card(c):
     cells = "".join(f'<div class="{"is-hl" if i == 1 else ""}"><strong>{inr(p[i])}</strong><small>{d[0]}</small></div>' for i, d in enumerate(DUR))
     return (f'<article class="car-card car-card--fleet reveal" data-id="{c["id"]}" data-category="{c["category"]}">' +
             media(c, badge + f'<span class="tag tag--right">{c["category"]}</span>') +
-            f'<div class="car-card__body"><h3 class="car-card__name">{esc(c["name"])}</h3>' + icon_specs(c) +
+            f'<div class="car-card__body">' + car_name(c) + icon_specs(c) +
             f'<div class="price-strip">{cells}</div>' + book(c, "Book Now") + '</div></article>')
 
 
@@ -110,7 +125,7 @@ def pricing_card(c, d=1):
     p = c["prices"]
     cells = "".join(f'<div><small>{x[2]}</small><strong>{inr(p[i])}</strong></div>' for i, x in enumerate(DUR))
     return (f'<article class="car-card car-card--pricing reveal" data-category="{c["category"]}">' + media(c, f'<span class="tag">{c["category"]}</span>') +
-            f'<div class="car-card__body"><div class="car-card__head"><h3 class="car-card__name">{esc(c["name"])}</h3>'
+            f'<div class="car-card__body"><div class="car-card__head">' + car_name(c) +
             f'<div class="big-price"><strong>{inr(p[d])}</strong><small>{DUR[d][1]}</small></div></div>' + dot_specs(c) +
             f'<div class="price-strip">{cells}</div>' + book(c, "Book This Car") + '</div></article>')
 
@@ -122,7 +137,7 @@ PRICING_CARDS = "".join(pricing_card(c) for c in ORDERED)
 
 
 
-def head(title, desc, page):
+def head(title, desc, page, extra="", og_image="assets/img/hero-car.jpg", root=""):
     return f'''<!DOCTYPE html>
 <html lang="en-IN">
 <head>
@@ -133,14 +148,16 @@ def head(title, desc, page):
 <meta name="theme-color" content="#faf9f6">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
-<meta property="og:image" content="assets/img/hero-car.jpg">
+<meta property="og:image" content="{og_image}">
+<meta property="og:site_name" content="Miles4Hire">
+<meta property="og:locale" content="en_IN">{extra}
 <link rel="icon" href="assets/img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/styles.css">
 </head>
-<body data-page="{page}">
+<body data-page="{page}" data-root="{root}">
 <script>document.documentElement.classList.add("js")</script>
 <a class="sr-only" href="#main">Skip to content</a>
 '''
@@ -149,7 +166,8 @@ def head(title, desc, page):
 def header(page):
     links = "".join(f'<a href="{h}"{" class=\"is-active\" aria-current=\"page\"" if k == page else ""}>{n}</a>' for k, n, h in NAV)
     mlinks = "".join(f'<a class="link{" is-active" if k == page else ""}" href="{h}">{n}</a>' for k, n, h in NAV)
-    return f'''<header class="site-header">
+    return f'''<div class="offer-bar" id="offer-bar" hidden></div>
+<header class="site-header">
   <div class="container">
     <a class="brand" href="index.html" aria-label="Miles4Hire home"><img src="assets/img/logo.png" alt="Miles4Hire" width="185" height="26"></a>
     <nav class="nav" aria-label="Main">{links}</nav>
@@ -187,6 +205,7 @@ FOOTER = f'''</main>
           <li><a href="pricing.html">Pricing &amp; Plans</a></li>
           <li><a href="about.html#how-it-works">How It Works</a></li>
           <li><a href="pricing.html#faq">FAQs</a></li>
+          <li><a href="offers.html">Offers</a></li>
           <li><a href="contact.html">Contact Us</a></li>
         </ul>
       </div>
@@ -236,14 +255,18 @@ FOOTER = f'''</main>
     <form class="form" id="book-form" novalidate>
       <div class="full"><label for="b-car">Car <i>*</i></label><select id="b-car" required></select></div>
       <div><label for="b-duration">Duration <i>*</i></label>
-        <select id="b-duration" required><option value="0">12 Hours</option><option value="1" selected>24 Hours</option><option value="2">5 Days</option><option value="3">10 Days</option></select></div>
+        <select id="b-duration" required><option value="0">12 Hours</option><option value="1" selected>24 Hours</option><option value="2">5 Days</option><option value="3">10 Days</option><option value="4">30 Days</option><option value="custom">Custom days…</option></select></div>
+      <div class="b-days" id="b-days-wrap" hidden><label for="b-days">Number of days <i>*</i></label><input type="number" id="b-days" min="1" max="90" value="3" inputmode="numeric"></div>
       <div><label for="b-pickup">Pick-up <i>*</i></label>
         <select id="b-pickup" required><option>Our Bangalore hub</option><option>Doorstep delivery</option><option>Airport delivery</option></select></div>
       <div><label for="b-start">Pick-up date <i>*</i></label><input type="date" id="b-start" required></div>
       <div><label for="b-time">Pick-up time <i>*</i></label><input type="time" id="b-time" value="09:00" required></div>
       <div><label for="b-name">Full Name <i>*</i></label><input id="b-name" autocomplete="name" placeholder="Rahul Sharma" required></div>
-      <div><label for="b-phone">Phone <i>*</i></label><input id="b-phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" pattern="[0-9+ ()-]{{8,}}" required></div>
-      <div class="quote"><span>Estimated total (incl. GST)</span><strong id="b-price">—</strong></div>
+      <div><label for="b-phone">Phone <i>*</i></label><input id="b-phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" pattern="[0-9+ \\(\\)\\-]{{8,}}" required></div>
+      <div class="full b-code"><label for="b-code">Offer code</label>
+        <div class="code-row"><input id="b-code" autocomplete="off" autocapitalize="characters" placeholder="Have a code? Enter it here"><button type="button" class="btn btn--ghost" id="b-code-apply">Apply</button></div>
+        <p class="offer-msg" id="b-offer" role="status" aria-live="polite"></p></div>
+      <div class="quote"><span id="b-price-label">Estimated total (incl. GST)</span><strong id="b-price">—</strong></div>
       <button type="submit" class="btn btn--gold btn--lg full">Send Booking on WhatsApp {ARROW}</button>
     </form>
   </div>
@@ -391,7 +414,7 @@ page("fleet.html", "Our Fleet — Miles4Hire Self-Drive Cars in Bangalore",
      "fleet", fleet)
 
 # ---------------------------------------------------------------- PRICING
-durs = ["12 Hours", "24 Hours", "5 Days", "10 Days"]
+durs = ["12 Hours", "24 Hours", "5 Days", "10 Days", "30 Days"]
 dtabs = "".join(f'<button type="button" class="duration-tab{" is-active" if i == 1 else ""}" data-d="{i}" aria-pressed="{"true" if i == 1 else "false"}">{d}</button>' for i, d in enumerate(durs))
 chips = "".join(f'<button type="button" class="chip{" is-active" if c == "All" else ""}" data-cat="{c}" aria-pressed="{"true" if c == "All" else "false"}">{c}</button>' for c in cats)
 faqs = [
@@ -415,7 +438,7 @@ pricing = f'''
   <div class="container">
     <div class="duration-tabs" aria-label="Rental duration">{dtabs}</div>
     <div class="chip-row" aria-label="Car category">{chips}</div>
-    <p class="price-note">All prices are inclusive of GST. Fuel, tolls, and parking are to be borne by the renter. A refundable security deposit is collected at the time of booking.</p>
+    <p class="price-note">All prices are inclusive of GST. Fuel, tolls, and parking are to be borne by the renter. A refundable security deposit is collected at the time of booking. Need a different length? Choose <strong>Custom days</strong> when you book.</p>
     <div class="car-grid" id="pricing-cars">{PRICING_CARDS}</div>
   </div>
 </section>
@@ -501,9 +524,9 @@ about = f'''
     <span class="eyebrow">How It Works</span>
     <h2 class="section-title">Book in 4 Simple Steps</h2>
     <div class="steps">
-      <div class="step reveal"><div class="step__num">01</div><h3>Choose Your Car</h3><p>Browse our fleet of 13 cars across hatchbacks, sedans, SUVs, MPVs, and MUVs. Filter by category and duration to find your perfect match.</p></div>
+      <div class="step reveal"><div class="step__num">01</div><h3>Choose Your Car</h3><p>Browse our fleet across hatchbacks, sedans, SUVs, MPVs, and MUVs. Filter by category and duration to find your perfect match.</p></div>
       <div class="step reveal"><div class="step__num">02</div><h3>Pick Your Dates</h3><p>Select your pickup date, time, and rental duration — 12 hours, 24 hours, 5 days, or 10 days. Pricing updates instantly.</p></div>
-      <div class="step reveal"><div class="step__num">03</div><h3>Confirm &amp; Pay</h3><p>Submit your booking with a valid driving licence and Aadhaar. Pay securely online. A refundable deposit is collected at pickup.</p></div>
+      <div class="step reveal"><div class="step__num">03</div><h3>Confirm on WhatsApp</h3><p>Send your booking on WhatsApp and we'll confirm availability. Bring a valid driving licence and Aadhaar — rent and a refundable deposit are paid at pickup.</p></div>
       <div class="step reveal"><div class="step__num">04</div><h3>Drive Away</h3><p>Pick up your car at our Bangalore hub or opt for doorstep delivery. Return it fuelled up and you're done.</p></div>
     </div>
   </div>
@@ -577,4 +600,160 @@ contact = f'''
 page("contact.html", "Contact — Miles4Hire Self-Drive Car Rental Bangalore",
      "Call or WhatsApp +91 70220 83769, email support@miles4hire.com, or send us a message. Open Mon–Sun, 7 AM – 10 PM.",
      "contact", contact)
+# ---------------------------------------------------------------- CAR PAGE TEMPLATE (filled in by src/worker.js)
+def absolutize(html):
+    """Root-relative links, because car pages live at /cars/<id>."""
+    return re.sub(r'(href|src)="(?!https?:|#|tel:|mailto:|/|%%)([^"]+)"', r'\1="/\2"', html)
+
+
+car_extra = """
+<link rel="canonical" href="%%URL%%">
+<meta property="og:url" content="%%URL%%">
+<meta property="og:type" content="product">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="%%TITLE%%">
+<meta name="twitter:description" content="%%DESC%%">
+<meta name="twitter:image" content="%%OGIMAGE%%">
+<script type="application/ld+json">%%JSONLD%%</script>
+<script>window.M4H_CAR = %%CARJSON%%;</script>"""
+
+plans = "".join(
+    f'<button type="button" class="plan{" is-active" if i == 1 else ""}" data-plan="{i}" aria-pressed="{"true" if i == 1 else "false"}">'
+    f'<small>{label}</small><strong>%%P{i}%%</strong>{"<em>Most booked</em>" if i == 1 else ""}</button>'
+    for i, label in enumerate(["12 Hours", "24 Hours", "5 Days", "10 Days", "30 Days"]))
+plans += ('<button type="button" class="plan plan--custom" data-plan="custom" aria-pressed="false">'
+          '<small>Custom</small><strong>Pick days</strong></button>')
+custom_days = """<div class="custom-days" id="custom-days" hidden>
+          <label for="cd-days">Number of days</label>
+          <div class="stepper"><button type="button" data-step="-1" aria-label="One day less">&minus;</button><input type="number" id="cd-days" min="1" max="90" value="3" inputmode="numeric"><button type="button" data-step="1" aria-label="One day more">+</button></div>
+          <div class="custom-days__est"><strong id="cd-price">—</strong><small id="cd-rate">Estimate · final price confirmed on WhatsApp</small></div>
+        </div>"""
+included = ["GST included — the price you see is the price you pay", "Fully insured for your trip",
+            "Pick up at our hub, or get doorstep / airport delivery", "Confirmed on WhatsApp — no online payment needed",
+            "Refundable deposit collected at pickup"]
+inc_html = "".join(f'<li>{CHECK}<span>{t}</span></li>' for t in included)
+car_body = f"""
+<section class="car-hero accent-bar">
+  <div class="container">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span>/</span><a href="fleet.html">Fleet</a><span>/</span><span aria-current="page">%%NAME%%</span></nav>
+    <div class="car-detail">
+      <div class="car-detail__media">
+        %%BADGE%%<span class="tag tag--right">%%CATEGORY%%</span>
+        <img src="%%IMAGE%%" alt="%%NAME%% self-drive rental in Bangalore" width="760" height="460" fetchpriority="high">
+      </div>
+      <div class="car-detail__info">
+        <span class="eyebrow">%%CATEGORY%% · Self-Drive · Bangalore</span>
+        <h1>%%NAME%%</h1>
+        <div class="specs specs--icons car-detail__specs"><span>{SEATS_I}%%SEATS%% seats</span><span>{FUEL_I}%%FUEL%%</span><span>{GEAR_I}%%TRANSMISSION%%</span></div>
+        <h2 class="car-detail__label">Choose your plan</h2>
+        <div class="plan-grid" role="group" aria-label="Rental plan">{plans}</div>
+        {custom_days}
+        <p class="car-detail__note">All prices include GST. Fully insured.</p>
+        <div class="car-offers" id="car-offers" hidden></div>
+        <div class="car-detail__cta">
+          <button type="button" class="btn btn--gold btn--lg" data-book="%%ID%%" data-use-plan>Book Now {ARROW}</button>
+          <a class="btn btn--ghost btn--lg" href="https://wa.me/%%WHATSAPP%%?text=%%WATEXT%%" target="_blank" rel="noopener">{CHAT} Ask on WhatsApp</a>
+        </div>
+        <a class="car-detail__call" href="tel:+917022083769">{PHONE} Or call us: +91 70220 83769</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--alt car-included">
+  <div class="container car-included__grid">
+    <div>
+      <span class="eyebrow">What's Included</span>
+      <h2 class="section-title">Simple, Honest Renting</h2>
+      <ul class="check-list">{inc_html}</ul>
+    </div>
+    <div>
+      <span class="eyebrow">How to Book</span>
+      <ol class="mini-steps">
+        <li><strong>Pick a plan and date</strong><span>12 hours, 24 hours, 5 days or 10 days.</span></li>
+        <li><strong>Send it on WhatsApp</strong><span>We confirm availability, usually within minutes.</span></li>
+        <li><strong>Pick up and drive</strong><span>Show your driving licence and Aadhaar, pay at pickup, and go.</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <span class="eyebrow">More Cars</span>
+    <h2 class="section-title">You Might Also Like</h2>
+    <div class="car-grid car-grid--similar" id="similar-cars" data-category="%%CATEGORY%%"></div>
+    <div class="center-cta"><a class="btn btn--ghost btn--lg" href="fleet.html">See the Full Fleet {ARROW}</a></div>
+  </div>
+</section>
+"""
+os.makedirs(OUT + "templates", exist_ok=True)
+tpl = head("%%TITLE%%", "%%DESC%%", "car", extra=car_extra, og_image="%%OGIMAGE%%", root="/") + header("fleet") + car_body + FOOTER
+tpl = tpl.replace('<meta name="theme-color"', '<meta name="robots" content="index,follow">\n<meta name="theme-color"', 1)
+open(OUT + "templates/car.html", "w").write(absolutize(tpl))
+
+# ---------------------------------------------------------------- 404
+nf_body = f"""
+<section class="about-hero accent-bar">
+  <div class="container">
+    <span class="eyebrow">Page Not Found</span>
+    <h1>This Road <span class="gold-text">Doesn't Exist</span></h1>
+    <p>The page you're looking for has moved, or the car is no longer in our fleet.</p>
+    <div class="center-cta center-cta--left"><a class="btn btn--gold btn--lg" href="fleet.html">Browse the Fleet {ARROW}</a></div>
+  </div>
+</section>
+"""
+nf = head("Page not found — Miles4Hire", "This page doesn't exist.", "404", root="/") + header("") + nf_body + FOOTER
+nf = nf.replace('<meta name="theme-color"', '<meta name="robots" content="noindex">\n<meta name="theme-color"', 1)
+open(OUT + "404.html", "w").write(absolutize(nf))
+
+# ---------------------------------------------------------------- share images (WhatsApp / Facebook / Instagram previews)
+try:
+    from PIL import Image
+    os.makedirs(OUT + "assets/img/og", exist_ok=True)
+    for c in CARS:
+        dst = OUT + f'assets/img/og/{c["id"]}.jpg'
+        src = OUT + f'assets/img/cars/{c["id"]}.webp'
+        if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
+            continue
+        car = Image.open(src).convert("RGBA")
+        scale = min(960 / car.width, 500 / car.height)
+        car = car.resize((int(car.width * scale), int(car.height * scale)), Image.LANCZOS)
+        canvas = Image.new("RGBA", (1200, 630), (245, 241, 230, 255))
+        canvas.alpha_composite(car, ((1200 - car.width) // 2, (630 - car.height) // 2 + 10))
+        canvas.convert("RGB").save(dst, quality=86, optimize=True, progressive=True)
+except ImportError:
+    print("Pillow not installed: share images skipped (pip install pillow)")
+
+# ---------------------------------------------------------------- OFFERS (cards filled in by main.js from /api/offers)
+offers_body = f"""
+<section class="page-head accent-bar">
+  <div class="container">
+    <span class="eyebrow">Offers</span>
+    <h1>Current Offers</h1>
+    <p>Save on your next self-drive trip in Bangalore. Offers are applied when you book — or enter the code in the booking form.</p>
+  </div>
+</section>
+
+<section class="section offers-section">
+  <div class="container">
+    <div class="offer-grid" id="offers-list"><p class="offers-empty" id="offers-empty">Loading offers…</p></div>
+    <div class="offers-help">
+      <h2>How offers work</h2>
+      <ul class="check-list">
+        <li>{CHECK}<span>Offers without a code are applied automatically when you book an eligible car.</span></li>
+        <li>{CHECK}<span>Got a code? Enter it in the booking form and the discount shows straight away.</span></li>
+        <li>{CHECK}<span>Your discounted price is included in the WhatsApp message, and we confirm it with your booking.</span></li>
+      </ul>
+      <div class="center-cta center-cta--left"><a class="btn btn--gold btn--lg" href="fleet.html">Browse the Fleet {ARROW}</a></div>
+    </div>
+  </div>
+</section>
+"""
+page("offers.html", "Offers — Miles4Hire Self-Drive Car Rental Bangalore",
+     "Current offers and promo codes on self-drive car rentals in Bangalore from Miles4Hire.",
+     "offers", offers_body)
+
 print("built")

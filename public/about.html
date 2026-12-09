@@ -9,19 +9,22 @@
 <meta property="og:title" content="About Us — Miles4Hire Self-Drive Car Rental Bangalore">
 <meta property="og:description" content="Miles4Hire started in 2023 with 3 cars and a promise of honest, premium self-drive rentals. Today 50+ cars serve 10,000+ happy customers across Bangalore.">
 <meta property="og:image" content="assets/img/hero-car.jpg">
+<meta property="og:site_name" content="Miles4Hire">
+<meta property="og:locale" content="en_IN">
 <link rel="icon" href="assets/img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/styles.css">
 </head>
-<body data-page="about">
+<body data-page="about" data-root="">
 <script>document.documentElement.classList.add("js")</script>
 <a class="sr-only" href="#main">Skip to content</a>
+<div class="offer-bar" id="offer-bar" hidden></div>
 <header class="site-header">
   <div class="container">
     <a class="brand" href="index.html" aria-label="Miles4Hire home"><img src="assets/img/logo.png" alt="Miles4Hire" width="185" height="26"></a>
-    <nav class="nav" aria-label="Main"><a href="fleet.html">Fleet</a><a href="pricing.html">Pricing</a><a href="about.html" class="is-active" aria-current="page">About</a><a href="contact.html">Contact</a></nav>
+    <nav class="nav" aria-label="Main"><a href="fleet.html">Fleet</a><a href="pricing.html">Pricing</a><a href="offers.html">Offers</a><a href="about.html" class="is-active" aria-current="page">About</a><a href="contact.html">Contact</a></nav>
     <div class="header-actions">
       <button type="button" class="signin" data-signin>Sign In</button>
       <button type="button" class="btn btn--gold" data-book>Book Now</button>
@@ -30,7 +33,7 @@
   </div>
 </header>
 <div class="mobile-nav" id="mobile-nav">
-  <a class="link" href="index.html">Home</a><a class="link" href="fleet.html">Fleet</a><a class="link" href="pricing.html">Pricing</a><a class="link is-active" href="about.html">About</a><a class="link" href="contact.html">Contact</a>
+  <a class="link" href="index.html">Home</a><a class="link" href="fleet.html">Fleet</a><a class="link" href="pricing.html">Pricing</a><a class="link" href="offers.html">Offers</a><a class="link is-active" href="about.html">About</a><a class="link" href="contact.html">Contact</a>
   <div class="mobile-nav__actions">
     <button type="button" class="btn btn--gold" data-book>Book Now <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     <a class="btn btn--ghost" href="https://wa.me/917022083769" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"/></svg> Chat on WhatsApp</a>
@@ -83,9 +86,9 @@
     <span class="eyebrow">How It Works</span>
     <h2 class="section-title">Book in 4 Simple Steps</h2>
     <div class="steps">
-      <div class="step reveal"><div class="step__num">01</div><h3>Choose Your Car</h3><p>Browse our fleet of 13 cars across hatchbacks, sedans, SUVs, MPVs, and MUVs. Filter by category and duration to find your perfect match.</p></div>
+      <div class="step reveal"><div class="step__num">01</div><h3>Choose Your Car</h3><p>Browse our fleet across hatchbacks, sedans, SUVs, MPVs, and MUVs. Filter by category and duration to find your perfect match.</p></div>
       <div class="step reveal"><div class="step__num">02</div><h3>Pick Your Dates</h3><p>Select your pickup date, time, and rental duration — 12 hours, 24 hours, 5 days, or 10 days. Pricing updates instantly.</p></div>
-      <div class="step reveal"><div class="step__num">03</div><h3>Confirm &amp; Pay</h3><p>Submit your booking with a valid driving licence and Aadhaar. Pay securely online. A refundable deposit is collected at pickup.</p></div>
+      <div class="step reveal"><div class="step__num">03</div><h3>Confirm on WhatsApp</h3><p>Send your booking on WhatsApp and we'll confirm availability. Bring a valid driving licence and Aadhaar — rent and a refundable deposit are paid at pickup.</p></div>
       <div class="step reveal"><div class="step__num">04</div><h3>Drive Away</h3><p>Pick up your car at our Bangalore hub or opt for doorstep delivery. Return it fuelled up and you're done.</p></div>
     </div>
   </div>
@@ -126,6 +129,7 @@
           <li><a href="pricing.html">Pricing &amp; Plans</a></li>
           <li><a href="about.html#how-it-works">How It Works</a></li>
           <li><a href="pricing.html#faq">FAQs</a></li>
+          <li><a href="offers.html">Offers</a></li>
           <li><a href="contact.html">Contact Us</a></li>
         </ul>
       </div>
@@ -175,14 +179,18 @@
     <form class="form" id="book-form" novalidate>
       <div class="full"><label for="b-car">Car <i>*</i></label><select id="b-car" required></select></div>
       <div><label for="b-duration">Duration <i>*</i></label>
-        <select id="b-duration" required><option value="0">12 Hours</option><option value="1" selected>24 Hours</option><option value="2">5 Days</option><option value="3">10 Days</option></select></div>
+        <select id="b-duration" required><option value="0">12 Hours</option><option value="1" selected>24 Hours</option><option value="2">5 Days</option><option value="3">10 Days</option><option value="4">30 Days</option><option value="custom">Custom days…</option></select></div>
+      <div class="b-days" id="b-days-wrap" hidden><label for="b-days">Number of days <i>*</i></label><input type="number" id="b-days" min="1" max="90" value="3" inputmode="numeric"></div>
       <div><label for="b-pickup">Pick-up <i>*</i></label>
         <select id="b-pickup" required><option>Our Bangalore hub</option><option>Doorstep delivery</option><option>Airport delivery</option></select></div>
       <div><label for="b-start">Pick-up date <i>*</i></label><input type="date" id="b-start" required></div>
       <div><label for="b-time">Pick-up time <i>*</i></label><input type="time" id="b-time" value="09:00" required></div>
       <div><label for="b-name">Full Name <i>*</i></label><input id="b-name" autocomplete="name" placeholder="Rahul Sharma" required></div>
-      <div><label for="b-phone">Phone <i>*</i></label><input id="b-phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" pattern="[0-9+ ()-]{8,}" required></div>
-      <div class="quote"><span>Estimated total (incl. GST)</span><strong id="b-price">—</strong></div>
+      <div><label for="b-phone">Phone <i>*</i></label><input id="b-phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" pattern="[0-9+ \(\)\-]{8,}" required></div>
+      <div class="full b-code"><label for="b-code">Offer code</label>
+        <div class="code-row"><input id="b-code" autocomplete="off" autocapitalize="characters" placeholder="Have a code? Enter it here"><button type="button" class="btn btn--ghost" id="b-code-apply">Apply</button></div>
+        <p class="offer-msg" id="b-offer" role="status" aria-live="polite"></p></div>
+      <div class="quote"><span id="b-price-label">Estimated total (incl. GST)</span><strong id="b-price">—</strong></div>
       <button type="submit" class="btn btn--gold btn--lg full">Send Booking on WhatsApp <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     </form>
   </div>
