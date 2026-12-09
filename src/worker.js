@@ -27,6 +27,7 @@
  *     GET/POST /api/admin/offers, PUT/DELETE /api/admin/offers/:id   offers & promo codes
  *
  * Bindings (wrangler.jsonc): DB (D1), IMAGES (R2), ASSETS (static files)
+ *   Without an ASSETS binding (wrangler.r2.jsonc), the site files are served from IMAGES under site/.
  * Secrets: ADMIN_PASSWORD (required), SESSION_SECRET (optional, recommended)
  */
 
@@ -55,7 +56,7 @@ export default {
       const carPath = path.match(/^\/cars\/([^/]{1,80})\/?$/);
       if (carPath) return await carPage(request, env, url, carPath[1]);
       if (path === "/cars" || path === "/cars/") return Response.redirect(new URL("/fleet", url).toString(), 302);
-      return env.ASSETS.fetch(request);
+      return env.ASSETS ? env.ASSETS.fetch(request) : await serveSiteFile(request, env, url);
     } catch (err) {
       if (err instanceof HttpError) return json({ error: err.message }, err.status);
       console.error("Unhandled error", err && err.stack ? err.stack : err);
@@ -555,8 +556,66 @@ function shareImage(car, origin) {
   return origin + (m ? `/assets/img/og/${m[1]}.jpg` : car.image || "/assets/img/hero-car.jpg");
 }
 
+/* ---------------------------------------------------------------- site files from R2 (when there is no ASSETS binding) */
+
+const SITE_PREFIX = "site/";
+const MIME = {
+  html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8",
+  json: "application/json", xml: "application/xml", txt: "text/plain; charset=utf-8",
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", avif: "image/avif",
+  svg: "image/svg+xml", ico: "image/x-icon", woff2: "font/woff2",
+};
+
+/** One exact site file, for the worker's own use (404 page, car template). */
+async function siteFile(env, url, path) {
+  if (env.ASSETS) return env.ASSETS.fetch(new Request(new URL(path, url)));
+  const obj = await env.IMAGES.get(SITE_PREFIX + path.slice(1));
+  return obj ? new Response(obj.body) : new Response("Not found", { status: 404 });
+}
+
+/** Serve a public page or file from R2, with the same clean URLs as Workers static assets. */
+async function serveSiteFile(request, env, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+  let path;
+  try { path = decodeURIComponent(url.pathname); } catch { return notFound(env, url); }
+  if (path.includes("..") || path.includes("//") || path.includes("\\")) return notFound(env, url);
+
+  // /fleet.html -> /fleet, /index.html -> /, /admin/index.html -> /admin/
+  if (path.endsWith(".html")) {
+    const clean = path.endsWith("/index.html") ? path.slice(0, -10) : path.slice(0, -5);
+    return Response.redirect(new URL(clean + url.search, url).toString(), 301);
+  }
+  const last = path.slice(path.lastIndexOf("/") + 1);
+  let key, obj;
+  if (path.endsWith("/")) {
+    key = path.slice(1) + "index.html";
+  } else if (!last.includes(".")) {
+    key = path.slice(1) + ".html";
+    if (!(await env.IMAGES.head(SITE_PREFIX + key))) {
+      if (await env.IMAGES.head(SITE_PREFIX + path.slice(1) + "/index.html")) {
+        return Response.redirect(new URL(path + "/" + url.search, url).toString(), 307);
+      }
+      return notFound(env, url);
+    }
+  } else {
+    key = path.slice(1);
+  }
+  obj = await env.IMAGES.get(SITE_PREFIX + key, { onlyIf: request.headers });
+  if (!obj) return notFound(env, url);
+
+  const ext = key.slice(key.lastIndexOf(".") + 1).toLowerCase();
+  const headers = new Headers({
+    "content-type": MIME[ext] || "application/octet-stream",
+    etag: obj.httpEtag,
+    "cache-control": ext === "html" ? "public, max-age=0, must-revalidate" : "public, max-age=3600",
+    "x-content-type-options": "nosniff",
+  });
+  if (!("body" in obj)) return new Response(null, { status: 304, headers });
+  return new Response(request.method === "HEAD" ? null : obj.body, { headers });
+}
+
 async function notFound(env, url) {
-  const res = await env.ASSETS.fetch(new Request(new URL("/404.html", url)));
+  const res = await siteFile(env, url, "/404.html");
   return new Response(res.ok ? res.body : "Not found", { status: 404, headers: { "content-type": "text/html; charset=utf-8" } });
 }
 
@@ -570,7 +629,7 @@ async function carPage(request, env, url, rawId) {
   const [row, settings, tplRes] = await Promise.all([
     env.DB.prepare("SELECT * FROM cars WHERE id = ? AND active = 1").bind(id).first(),
     getSettings(env),
-    env.ASSETS.fetch(new Request(new URL("/templates/car.html", url))),
+    siteFile(env, url, "/templates/car.html"),
   ]);
   if (!row) return notFound(env, url);
   if (!tplRes.ok) throw new Error("Car page template missing (run: npm run build)");

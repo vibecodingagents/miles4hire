@@ -37,6 +37,14 @@ Bookings go to WhatsApp — there is no online payment yet.
 
 The database and photo bucket already exist and are linked in `wrangler.jsonc`.
 
+## Deploying from this computer / an agent
+Live site: https://miles4hire.raghavendramarena.workers.dev (Cloudflare account "Raghavendra Paid account").
+
+```bash
+CLOUDFLARE_ACCOUNT_ID=0bb7975ffecd761adb4318929a3f0401 scripts/deploy-r2.sh
+```
+This copies `public/` into the R2 bucket under `site/` and deploys with `wrangler.r2.jsonc`; the worker then serves the pages from R2. A normal `npx wrangler deploy` (static assets) works too — the worker uses static assets whenever they are present.
+
 ## Local development
 ```bash
 npm install
