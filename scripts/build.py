@@ -42,7 +42,7 @@ IG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1
 FB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3.5h-2.5A3.5 3.5 0 0 0 9 7v3H6.5v3.5H9v7h3.5v-7H15l.5-3.5h-3V7.5c0-.6.4-1 1-1H15z"/></svg>'
 LI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5v10M5 5.2v.1M10 19.5v-10M10 13.5c0-2.4 1.6-4 3.7-4s3.3 1.4 3.3 4v6"/></svg>'
 
-NAV = [("fleet", "Fleet", "fleet.html"), ("pricing", "Pricing", "pricing.html"), ("offers", "Offers", "offers.html"), ("about", "About", "about.html"), ("contact", "Contact", "contact.html")]
+NAV = [("home", "Home", "index.html"), ("fleet", "Fleet", "fleet.html"), ("pricing", "Pricing", "pricing.html"), ("offers", "Offers", "offers.html"), ("about", "About", "about.html"), ("contact", "Contact", "contact.html")]
 
 # ---------------------------------------------------------------- car cards (mirror assets/js/main.js)
 SEATS_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.5c2 .2 3.4 1.6 4 4"/></svg>'
@@ -178,7 +178,7 @@ def header(page):
   </div>
 </header>
 <div class="mobile-nav" id="mobile-nav">
-  <a class="link{" is-active" if page == "home" else ""}" href="index.html">Home</a>{mlinks}
+  {mlinks}
   <div class="mobile-nav__actions">
     <button type="button" class="btn btn--gold" data-book>Book Now {ARROW}</button>
     <a class="btn btn--ghost" href="https://wa.me/917022083769" target="_blank" rel="noopener">{CHAT} Chat on WhatsApp</a>
