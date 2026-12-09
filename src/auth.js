@@ -8,7 +8,7 @@
  *   and sends (WhatsApp, email). Only a SHA-256 of each link's token is stored.
  * - The first owner is created from a "setup" link made with: node scripts/admin-link.mjs
  */
-import { HttpError, json, readJson, enc, b64url, hmac, safeEqual, getCookie, cookieHeader, SESSION_COOKIE, SESSION_DAYS } from "./lib.js";
+import { HttpError, json, readJson, enc, b64url, hmac, safeEqual, getCookie, cookieHeader, SESSION_COOKIE, REMEMBER_DAYS, SHORT_HOURS } from "./lib.js";
 
 const LOGIN_WINDOW_SECONDS = 15 * 60;
 const LOGIN_MAX_FAILURES = 8;
@@ -91,10 +91,21 @@ async function signature(env, userId, exp, passwordHash) {
   return hmac(await signingKey(env), `${userId}.${exp}.${passwordHash}`);
 }
 
-async function sessionCookie(env, user, url) {
-  const exp = now() + SESSION_DAYS * 86400;
+/**
+ * remember = true: signed in on this device for REMEMBER_DAYS.
+ * remember = false: a browser-session cookie, and the server stops accepting it after SHORT_HOURS.
+ * exp can be passed to keep an existing session's end time (e.g. after a password change).
+ */
+async function sessionCookie(env, user, url, remember, exp) {
+  exp = exp || now() + (remember ? REMEMBER_DAYS * 86400 : SHORT_HOURS * 3600);
   const token = `${user.id}.${exp}.${await signature(env, user.id, exp, user.password_hash)}`;
-  return cookieHeader(token, SESSION_DAYS * 86400, url.protocol === "https:");
+  return cookieHeader(token, remember ? exp - now() : null, url.protocol === "https:");
+}
+
+/** The current session's end time and whether it was a "keep me signed in" one. */
+function currentSession(request) {
+  const exp = Number(String(getCookie(request, SESSION_COOKIE) || "").split(".")[1]) || 0;
+  return { exp: exp > now() ? exp : 0, remember: exp - now() > SHORT_HOURS * 3600 };
 }
 
 /** The signed-in, active user for this request, or null. */
@@ -179,7 +190,7 @@ async function login(request, env, url) {
     env.DB.prepare("DELETE FROM login_attempts WHERE ip = ?").bind(ip),
     env.DB.prepare("UPDATE users SET last_login = datetime('now') WHERE id = ?").bind(user.id),
   ]);
-  return json({ ok: true, user: publicUser(user) }, 200, { "set-cookie": await sessionCookie(env, user, url) });
+  return json({ ok: true, user: publicUser(user) }, 200, { "set-cookie": await sessionCookie(env, user, url, body.remember === true) });
 }
 
 async function acceptLink(request, env, url) {
@@ -219,7 +230,7 @@ async function acceptLink(request, env, url) {
       .bind(user.id, user.email, name, role, hash).run();
   }
   user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(user.id).first();
-  return json({ ok: true, user: publicUser(user) }, 200, { "set-cookie": await sessionCookie(env, user, url) });
+  return json({ ok: true, user: publicUser(user) }, 200, { "set-cookie": await sessionCookie(env, user, url, body.remember === true) });
 }
 
 async function updateAccount(request, env, url, me) {
@@ -233,8 +244,9 @@ async function updateAccount(request, env, url, me) {
   const hash = body.new_password ? await hashPassword(checkPassword(body.new_password)) : me.password_hash;
   await env.DB.prepare("UPDATE users SET name = ?, email = ?, password_hash = ? WHERE id = ?").bind(name, email, hash, me.id).run();
   const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(me.id).first();
-  // a new password changes the session signature: hand out a fresh cookie
-  return json({ ok: true, user: publicUser(user) }, 200, { "set-cookie": await sessionCookie(env, user, url) });
+  // a new password changes the session signature: hand out a fresh cookie with the same end time
+  const session = currentSession(request);
+  return json({ ok: true, user: publicUser(user) }, 200, { "set-cookie": await sessionCookie(env, user, url, session.remember, session.exp) });
 }
 
 async function listUsers(env, me) {

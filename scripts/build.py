@@ -137,7 +137,36 @@ PRICING_CARDS = "".join(pricing_card(c) for c in ORDERED)
 
 
 
+SITE = "https://miles4hire.in"
+PAGE_PATHS = {"home": "/", "fleet": "/fleet", "pricing": "/pricing", "offers": "/offers", "about": "/about", "contact": "/contact"}
+BUSINESS_LD = json.dumps({
+    "@context": "https://schema.org", "@type": "AutoRental", "name": "Miles4Hire",
+    "description": "Self-drive car rental in Bangalore: hatchbacks, sedans, SUVs and 7-seaters by the hour, day, week or month.",
+    "url": SITE + "/", "logo": SITE + "/assets/img/logo.png", "image": SITE + "/assets/img/hero-car.jpg",
+    "areaServed": {"@type": "City", "name": "Bengaluru"}, "priceRange": "₹₹",
+}, ensure_ascii=False)
+
+
+def seo_extra(page, og_image):
+    """Canonical address, share-card tags and structured data for the static pages."""
+    if page not in PAGE_PATHS:
+        return ""
+    url = SITE + PAGE_PATHS[page]
+    out = f"""
+<link rel="canonical" href="{url}">
+<meta property="og:url" content="{url}">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{og_image}">"""
+    if page == "home":
+        out += f'\n<script type="application/ld+json">{BUSINESS_LD}</script>'
+    return out
+
+
 def head(title, desc, page, extra="", og_image="assets/img/hero-car.jpg", root=""):
+    if not og_image.startswith(("http", "%%")):
+        og_image = SITE + "/" + og_image.lstrip("/")
+    extra = seo_extra(page, og_image) + extra
     return f'''<!DOCTYPE html>
 <html lang="en-IN">
 <head>
@@ -277,7 +306,11 @@ FOOTER = f'''</main>
 '''
 
 
+SEO_PAGES = []  # built-in titles and descriptions, shown in the admin SEO tab as the defaults
+
+
 def page(fname, title, desc, key, body):
+    SEO_PAGES.append({"page": key, "path": PAGE_PATHS.get(key, "/"), "title": title, "description": desc})
     open(OUT + fname, "w").write(head(title, desc, key) + header(key) + body + FOOTER)
 
 
@@ -639,7 +672,7 @@ car_body = f"""
     <div class="car-detail">
       <div class="car-detail__media">
         %%BADGE%%<span class="tag tag--right">%%CATEGORY%%</span>
-        <img src="%%IMAGE%%" alt="%%NAME%% self-drive rental in Bangalore" width="760" height="460" fetchpriority="high">
+        <img src="%%IMAGE%%" alt="%%ALT%%" width="760" height="460" fetchpriority="high">
       </div>
       <div class="car-detail__info">
         <span class="eyebrow">%%CATEGORY%% · Self-Drive · Bangalore</span>
@@ -755,6 +788,11 @@ page("offers.html", "Offers — Miles4Hire Self-Drive Car Rental Bangalore",
      "offers", offers_body)
 
 print("built")
+
+
+order = list(PAGE_PATHS)
+with open(OUT + "admin/seo-pages.json", "w") as f:
+    json.dump(sorted(SEO_PAGES, key=lambda p: order.index(p["page"]) if p["page"] in order else 99), f, ensure_ascii=False, indent=1)
 
 
 # ---------------------------------------------------------------- cache-busting

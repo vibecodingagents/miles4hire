@@ -1,0 +1,38 @@
+[
+ {
+  "page": "home",
+  "path": "/",
+  "title": "Miles4Hire — Self-Drive Car Rental in Bangalore",
+  "description": "Bangalore's finest self-drive car rental. 13 cars from ₹1,850 — hatchbacks, sedans, SUVs, MPVs and MUVs. No hidden charges, fully insured, doorstep delivery."
+ },
+ {
+  "page": "fleet",
+  "path": "/fleet",
+  "title": "Our Fleet — Miles4Hire Self-Drive Cars in Bangalore",
+  "description": "Browse 13 self-drive cars in Bangalore: Alto, Swift, Baleno, Dzire, Venue, Thar, XUV 700, Ertiga, XL6, Innova Crysta and more."
+ },
+ {
+  "page": "pricing",
+  "path": "/pricing",
+  "title": "Pricing — Miles4Hire Self-Drive Car Rental Bangalore",
+  "description": "Honest self-drive rental rates in Bangalore for 12 hours, 24 hours, 5 days and 10 days. GST inclusive, fully insured, no hidden charges."
+ },
+ {
+  "page": "offers",
+  "path": "/offers",
+  "title": "Offers — Miles4Hire Self-Drive Car Rental Bangalore",
+  "description": "Current offers and promo codes on self-drive car rentals in Bangalore from Miles4Hire."
+ },
+ {
+  "page": "about",
+  "path": "/about",
+  "title": "About Us — Miles4Hire Self-Drive Car Rental Bangalore",
+  "description": "Miles4Hire started in 2023 with 3 cars and a promise of honest, premium self-drive rentals. Today 50+ cars serve 10,000+ happy customers across Bangalore."
+ },
+ {
+  "page": "contact",
+  "path": "/contact",
+  "title": "Contact — Miles4Hire Self-Drive Car Rental Bangalore",
+  "description": "Call or WhatsApp +91 70220 83769, email support@miles4hire.com, or send us a message. Open Mon–Sun, 7 AM – 10 PM."
+ }
+]

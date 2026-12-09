@@ -14,7 +14,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/img/*", "/cars", "/cars/*", "/templates/*", "/sitemap.xml", "/robots.txt"]
+    "run_worker_first": ["/", "/fleet", "/pricing", "/offers", "/about", "/contact", "/api/*", "/img/*", "/cars", "/cars/*", "/templates/*", "/sitemap.xml", "/robots.txt"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "miles4hire-db", "database_id": "84f68734-f283-4cac-b3fe-10dfee12afb9", "migrations_dir": "migrations" }

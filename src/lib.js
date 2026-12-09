@@ -1,7 +1,8 @@
 /** Shared helpers for the Miles4Hire worker. */
 
 export const SESSION_COOKIE = "m4h_admin";
-export const SESSION_DAYS = 7;
+export const REMEMBER_DAYS = 90;   // "Keep me signed in" ticked
+export const SHORT_HOURS = 12;     // not ticked: until the browser closes, at most this long
 
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -52,6 +53,7 @@ export function getCookie(request, name) {
   return null;
 }
 
+/** maxAge null = a browser-session cookie (gone when the browser closes). */
 export function cookieHeader(value, maxAge, secure) {
-  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}` + (secure ? "; Secure" : "");
+  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict` + (maxAge === null ? "" : `; Max-Age=${maxAge}`) + (secure ? "; Secure" : "");
 }

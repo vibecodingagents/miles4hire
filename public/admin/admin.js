@@ -62,7 +62,7 @@
     var btn = this.querySelector("button");
     btn.disabled = true;
     $("#login-error").textContent = "";
-    api("/api/admin/login", { method: "POST", body: { email: $("#login-email").value, password: $("#login-pass").value } })
+    api("/api/admin/login", { method: "POST", body: { email: $("#login-email").value, password: $("#login-pass").value, remember: $("#login-remember").checked } })
       .then(function (res) { $("#login-pass").value = ""; showApp(res.user); })
       .catch(function (err) { $("#login-error").textContent = err.message; })
       .then(function () { btn.disabled = false; });
@@ -83,6 +83,7 @@
     if (name === "offers") loadOffers();
     if (name === "options") renderOptions();
     if (name === "users") loadUsers();
+    if (name === "seo") loadSeo();
     if (name === "account") renderAccount();
     loaded[name] = true;
   }
@@ -180,8 +181,11 @@
   });
 
   function saveCar(id, car) {
+    var seo = car.seo || {};
     var body = { name: car.name, category: car.category, seats: car.seats, fuel: car.fuel, transmission: car.transmission,
-      prices: car.prices, badge: car.badge || "", pick: !!car.pick, image: car.image || "", active: car.active !== false };
+      prices: car.prices, badge: car.badge || "", pick: !!car.pick, image: car.image || "", active: car.active !== false,
+      seo_title: seo.title || "", seo_description: seo.description || "", image_alt: seo.alt || "" };
+    if (!id && car.slug) body.slug = car.slug;
     return id ? api("/api/admin/cars/" + encodeURIComponent(id), { method: "PUT", body: body })
       : api("/api/admin/cars", { method: "POST", body: body });
   }
@@ -226,6 +230,16 @@
     $("#photo-status").textContent = "";
     $("#car-photo").value = "";
     setPhoto(c.image);
+    var seo = c.seo || {};
+    $("#f-slug").value = car ? car.id : "";
+    $("#f-slug").readOnly = !!car;
+    $("#slug-note").textContent = car ? "Fixed once the car is added, so links and campaigns keep working."
+      : "Lowercase words and dashes. It can't be changed after the car is added, so links keep working.";
+    $("#f-seo-title").value = seo.title || "";
+    $("#f-seo-desc").value = seo.description || "";
+    $("#f-alt").value = seo.alt || "";
+    $("#car-seo").open = false;
+    updateCarSeo();
     if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
     setTimeout(function () { $("#f-name").focus(); }, 30);
   }
@@ -281,7 +295,9 @@
     var car = {
       name: $("#f-name").value.trim(), category: $("#f-category").value, seats: $("#f-seats").value,
       fuel: $("#f-fuel").value, transmission: $("#f-transmission").value, prices: prices, badge: $("#f-badge").value,
-      pick: $("#f-pick").checked, active: $("#f-active").checked, image: state.photo
+      pick: $("#f-pick").checked, active: $("#f-active").checked, image: state.photo,
+      slug: state.editing ? "" : slugify($("#f-slug").value),
+      seo: { title: $("#f-seo-title").value.trim(), description: $("#f-seo-desc").value.trim(), alt: $("#f-alt").value.trim() }
     };
     var btn = $("#car-save");
     btn.disabled = true;
@@ -291,6 +307,106 @@
       return loadCars();
     }).catch(function (e2) { err.textContent = e2.message; })
       .then(function () { btn.disabled = false; });
+  });
+
+  /* ---------------- SEO helpers (car editor + SEO tab) ---------------- */
+  var SITE = "https://miles4hire.in";
+  function rupees(n) { return "₹" + Number(n || 0).toLocaleString("en-IN"); }
+  function slugify(v) {
+    return String(v || "").toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 60);
+  }
+  /* Same automatic text as the website's car pages (src/worker.js carSeoDefaults). */
+  function carSeoDefaults(c) {
+    var p = c.prices.map(function (x) { return Number(String(x).replace(/[^\d]/g, "")) || 0; });
+    return {
+      title: c.name + " Self-Drive Rental Bangalore — " + rupees(p[1]) + "/day",
+      description: "Rent the " + c.name + " (" + c.category + ", " + c.seats + " seats, " + c.fuel + ", " + c.transmission + ") for self-drive in Bangalore. " +
+        "12 hours " + rupees(p[0]) + " · 24 hours " + rupees(p[1]) + " · 5 days " + rupees(p[2]) + " · 10 days " + rupees(p[3]) +
+        (p[4] ? " · 30 days " + rupees(p[4]) : " · monthly and custom plans") + ". GST inclusive. Book on WhatsApp.",
+      alt: c.name + " self-drive rental in Bangalore"
+    };
+  }
+  function counter(el, value, good, max) {
+    var n = value.length;
+    el.textContent = n + " / " + good;
+    el.className = "count" + (n > good ? " count--over" : "");
+    el.title = n > good ? "Google usually cuts text after about " + good + " characters (" + max + " max here)." : "";
+  }
+  function serp(title, url, desc) {
+    function cut(s, n) { return s.length > n ? s.slice(0, n - 1).trim() + "…" : s; }
+    return '<span class="serp__label">Google preview</span>' +
+      '<span class="serp__url">' + esc(url.replace(/^https:\/\//, "").replace(/\/$/, "").replace(/\//g, " › ")) + "</span>" +
+      '<span class="serp__title">' + esc(cut(title, 60)) + "</span>" +
+      '<span class="serp__desc">' + esc(cut(desc, 160)) + "</span>";
+  }
+  function updateCarSeo() {
+    var name = $("#f-name").value.trim() || "Car name";
+    var auto = carSeoDefaults({ name: name, category: $("#f-category").value, seats: $("#f-seats").value, fuel: $("#f-fuel").value,
+      transmission: $("#f-transmission").value, prices: [0, 1, 2, 3, 4].map(function (i) { return $("#f-p" + i).value; }) });
+    var slug = state.editing ? state.editing.id : (slugify($("#f-slug").value) || slugify(name));
+    $("#f-seo-title").placeholder = auto.title;
+    $("#f-seo-desc").placeholder = auto.description;
+    $("#f-alt").placeholder = auto.alt;
+    var t = $("#f-seo-title").value.trim() || auto.title, d = $("#f-seo-desc").value.trim() || auto.description;
+    counter($("#c-seo-title"), t, 60, 70);
+    counter($("#c-seo-desc"), d, 160, 170);
+    $("#car-serp").innerHTML = serp(t, SITE + "/cars/" + slug, d);
+  }
+  ["#f-name", "#f-seats", "#f-p0", "#f-p1", "#f-p2", "#f-p3", "#f-p4", "#f-slug", "#f-seo-title", "#f-seo-desc"].forEach(function (s) {
+    $(s).addEventListener("input", updateCarSeo);
+  });
+  ["#f-category", "#f-fuel", "#f-transmission"].forEach(function (s) { $(s).addEventListener("change", updateCarSeo); });
+  $("#f-slug").addEventListener("blur", function () { if (!this.readOnly) { this.value = slugify(this.value); updateCarSeo(); } });
+
+  /* ---------------- SEO tab ---------------- */
+  var PAGE_NAMES = { home: "Home", fleet: "Fleet", pricing: "Pricing", offers: "Offers", about: "About", contact: "Contact" };
+  state.seoDefaults = null;
+  function loadSeo() {
+    var defaults = state.seoDefaults ? Promise.resolve(state.seoDefaults)
+      : fetch("/admin/seo-pages.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (d) { state.seoDefaults = d; return d; });
+    return Promise.all([defaults, api("/api/admin/seo")]).then(function (res) {
+      var saved = {};
+      res[1].pages.forEach(function (p) { saved[p.page] = p; });
+      $("#seo-list").innerHTML = res[0].map(function (d) {
+        var s = saved[d.page] || {};
+        return '<form class="card seo-page" data-page="' + esc(d.page) + '" novalidate>' +
+          '<div class="seo-page__head"><h2>' + esc(PAGE_NAMES[d.page] || d.page) + ' page</h2>' +
+          '<a class="small" href="' + esc(d.path) + '" target="_blank" rel="noopener">' + esc(SITE.replace("https://", "") + d.path) + " ↗</a></div>" +
+          '<div class="serp"></div>' +
+          '<label>SEO title <span class="count" data-count="title"></span><input name="title" maxlength="70" value="' + esc(s.title || "") + '" placeholder="' + esc(d.title) + '"></label>' +
+          '<label>Meta description <span class="count" data-count="description"></span><textarea name="description" maxlength="170" rows="3" placeholder="' + esc(d.description) + '">' + esc(s.description || "") + "</textarea></label>" +
+          '<div class="seo-page__foot"><span class="muted small">' + (s.updated_at ? "Edited " + esc(String(s.updated_at).slice(0, 10)) : "Using the built-in text") + "</span>" +
+          '<span class="spacer"></span><button type="button" class="btn btn--ghost btn--sm" data-reset' + (s.title || s.description ? "" : " hidden") + ">Use built-in text</button>" +
+          '<button type="submit" class="btn btn--gold btn--sm">Save</button></div></form>';
+      }).join("");
+      $$("#seo-list .seo-page").forEach(function (f) { previewPage(f); });
+    }).catch(function (err) { $("#seo-list").innerHTML = '<p class="form-error">' + esc(err.message) + "</p>"; });
+  }
+  function previewPage(f) {
+    var d = state.seoDefaults.filter(function (x) { return x.page === f.getAttribute("data-page"); })[0];
+    var t = f.title.value.trim() || d.title, desc = f.description.value.trim() || d.description;
+    counter(f.querySelector('[data-count="title"]'), t, 60, 70);
+    counter(f.querySelector('[data-count="description"]'), desc, 160, 170);
+    f.querySelector(".serp").innerHTML = serp(t, SITE + d.path, desc);
+  }
+  function saveSeoPage(f, title, description) {
+    var btns = f.querySelectorAll("button");
+    btns.forEach(function (b) { b.disabled = true; });
+    return api("/api/admin/seo/" + encodeURIComponent(f.getAttribute("data-page")), { method: "PUT", body: { title: title, description: description } })
+      .then(function () { toast("Saved. Google picks it up the next time it visits the page."); return loadSeo(); })
+      .catch(function (err) { toast(err.message, true); btns.forEach(function (b) { b.disabled = false; }); });
+  }
+  $("#seo-list").addEventListener("input", function (e) { var f = e.target.closest(".seo-page"); if (f) previewPage(f); });
+  $("#seo-list").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var f = e.target;
+    saveSeoPage(f, f.title.value.trim(), f.description.value.trim());
+  });
+  $("#seo-list").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-reset]");
+    if (!b) return;
+    var f = b.closest(".seo-page");
+    if (confirm("Go back to the built-in title and description for this page?")) saveSeoPage(f, "", "");
   });
 
   /* ---------------- Offers ---------------- */
@@ -799,7 +915,7 @@
     if (pass !== $("#link-pass2").value) { err.textContent = "The two passwords don't match."; return; }
     var btn = $("#link-submit");
     btn.disabled = true;
-    api("/api/admin/accept", { method: "POST", body: { token: state.link.token, email: $("#link-email").value, name: $("#link-name").value, password: pass } })
+    api("/api/admin/accept", { method: "POST", body: { token: state.link.token, email: $("#link-email").value, name: $("#link-name").value, password: pass, remember: $("#link-remember").checked } })
       .then(function (res) {
         var kind = state.link.kind;
         state.link = null;

@@ -44,11 +44,11 @@ const SETTING_KEYS = ["categories", "fuels", "transmissions", "badges", "whatsap
 const TRACK_METRICS = new Set(["session", "pageview", "car_view", "book_open", "book_send", "whatsapp", "call", "contact_send", "offer_used"]);
 const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|headless|lighthouse|pingdom|monitor|curl|wget|python|axios|node-fetch/i;
 const PRIMARY_HOST = "miles4hire.in";
+const SITE = "https://" + PRIMARY_HOST; // the one address search engines should index
 const STATIC_PAGES = ["/", "/fleet", "/pricing", "/offers", "/about", "/contact"];
 const DURATION_LABELS = ["12 Hours", "24 Hours", "5 Days", "10 Days"];
 
-export default {
-  async fetch(request, env, ctx) {
+async function route(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
     // One address for the site: http -> https, www and workers.dev -> https://miles4hire.in
@@ -71,12 +71,24 @@ export default {
       const carPath = path.match(/^\/cars\/([^/]{1,80})\/?$/);
       if (carPath) return await carPage(request, env, url, carPath[1]);
       if (path === "/cars" || path === "/cars/") return Response.redirect(new URL("/fleet", url).toString(), 302);
-      return env.ASSETS ? env.ASSETS.fetch(request) : await serveSiteFile(request, env, url);
+      return await staticPage(request, env, url);
     } catch (err) {
       if (err instanceof HttpError) return json({ error: err.message }, err.status);
       console.error("Unhandled error", err && err.stack ? err.stack : err);
       return json({ error: "Something went wrong. Please try again." }, 500);
     }
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const res = await route(request, env, ctx);
+    // The workers.dev address is only a fallback: keep it out of search results.
+    if (new URL(request.url).hostname.endsWith(".workers.dev")) {
+      const out = new Response(res.body, res);
+      out.headers.set("x-robots-tag", "noindex");
+      return out;
+    }
+    return res;
   },
 };
 
@@ -122,6 +134,7 @@ function rowToCar(r) {
     image: r.image || "",
     active: !!r.active,
     sort: r.sort_order,
+    seo: { title: r.seo_title || "", description: r.seo_description || "", alt: r.image_alt || "" },
   };
 }
 
@@ -161,6 +174,21 @@ function validateCar(input) {
     is_pick: input.pick ? 1 : 0,
     image,
     active: input.active === false ? 0 : 1,
+    seo_title: text(input.seo_title, "SEO title", 70, false),
+    seo_description: text(input.seo_description, "Meta description", 170, false),
+    image_alt: text(input.image_alt, "Photo alt text", 125, false),
+    slug: input.slug ? slugify(text(input.slug, "Page address", 60, false)).slice(0, 60) : "",
+  };
+}
+
+/** The automatic Google title and description for a car page (the admin shows the same text as placeholders). */
+function carSeoDefaults(car) {
+  return {
+    title: `${car.name} Self-Drive Rental Bangalore — ${inr(car.prices[1])}/day`,
+    description: `Rent the ${car.name} (${car.category}, ${car.seats} seats, ${car.fuel}, ${car.transmission}) for self-drive in Bangalore. ` +
+      `12 hours ${inr(car.prices[0])} · 24 hours ${inr(car.prices[1])} · 5 days ${inr(car.prices[2])} · 10 days ${inr(car.prices[3])}` +
+      (car.prices[4] ? ` · 30 days ${inr(car.prices[4])}` : " · monthly and custom plans") + ". GST inclusive. Book on WhatsApp.",
+    alt: `${car.name} self-drive rental in Bangalore`,
   };
 }
 
@@ -207,20 +235,47 @@ async function handleApi(request, env, url, ctx) {
   if (!path.startsWith("/api/admin/")) throw new HttpError(404, "Not found.");
   await requireUser(request, env);
 
+  // ---- SEO for the main pages
+  if (path === "/api/admin/seo" && method === "GET") {
+    const { results } = await env.DB.prepare("SELECT page, title, description, updated_at FROM page_seo").all();
+    return json({ pages: results });
+  }
+  const seoMatch = path.match(/^\/api\/admin\/seo\/([a-z]{1,20})$/);
+  if (seoMatch && method === "PUT") {
+    if (!Object.values(PAGE_KEYS).includes(seoMatch[1])) throw new HttpError(404, "Unknown page.");
+    const input = await readJson(request);
+    const title = text(input.title, "SEO title", 70, false);
+    const description = text(input.description, "Meta description", 170, false);
+    if (!title && !description) {
+      await env.DB.prepare("DELETE FROM page_seo WHERE page = ?").bind(seoMatch[1]).run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO page_seo (page, title, description, updated_at) VALUES (?, ?, ?, datetime('now'))
+         ON CONFLICT(page) DO UPDATE SET title = excluded.title, description = excluded.description, updated_at = excluded.updated_at`
+      ).bind(seoMatch[1], title, description).run();
+    }
+    seoCache.rows = null;
+    return json({ ok: true, page: seoMatch[1], title, description });
+  }
+
   if (path === "/api/admin/cars" && method === "GET") {
     return json({ cars: await listCars(env, true), settings: await getSettings(env) });
   }
 
   if (path === "/api/admin/cars" && method === "POST") {
     const car = validateCar(await readJson(request));
-    let id = slugify(car.name);
+    let id = car.slug || slugify(car.name);
+    if (car.slug && await env.DB.prepare("SELECT 1 FROM cars WHERE id = ?").bind(id).first()) {
+      throw new HttpError(409, `The page address /cars/${id} is already used by another car.`);
+    }
     for (let n = 2; await env.DB.prepare("SELECT 1 FROM cars WHERE id = ?").bind(id).first(); n++) id = slugify(car.name) + "-" + n;
     const max = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), 0) AS m FROM cars").first();
     await env.DB.prepare(
-      `INSERT INTO cars (id, name, category, seats, fuel, transmission, price_12h, price_24h, price_5d, price_10d, price_30d, badge, is_pick, image, active, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO cars (id, name, category, seats, fuel, transmission, price_12h, price_24h, price_5d, price_10d, price_30d, badge, is_pick, image, active, sort_order,
+       seo_title, seo_description, image_alt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(id, car.name, car.category, car.seats, car.fuel, car.transmission, car.price_12h, car.price_24h, car.price_5d, car.price_10d, car.price_30d,
-      car.badge, car.is_pick, car.image, car.active, (max?.m || 0) + 10).run();
+      car.badge, car.is_pick, car.image, car.active, (max?.m || 0) + 10, car.seo_title, car.seo_description, car.image_alt).run();
     return json({ car: rowToCar(await getCar(env, id)) }, 201);
   }
 
@@ -238,9 +293,9 @@ async function handleApi(request, env, url, ctx) {
     const car = validateCar(await readJson(request));
     await env.DB.prepare(
       `UPDATE cars SET name = ?, category = ?, seats = ?, fuel = ?, transmission = ?, price_12h = ?, price_24h = ?, price_5d = ?, price_10d = ?, price_30d = ?,
-       badge = ?, is_pick = ?, image = ?, active = ?, updated_at = datetime('now') WHERE id = ?`
+       badge = ?, is_pick = ?, image = ?, active = ?, seo_title = ?, seo_description = ?, image_alt = ?, updated_at = datetime('now') WHERE id = ?`
     ).bind(car.name, car.category, car.seats, car.fuel, car.transmission, car.price_12h, car.price_24h, car.price_5d, car.price_10d, car.price_30d,
-      car.badge, car.is_pick, car.image, car.active, before.id).run();
+      car.badge, car.is_pick, car.image, car.active, car.seo_title, car.seo_description, car.image_alt, before.id).run();
     if (before.image !== car.image) await deleteUploadedImage(env, before.image);
     return json({ car: rowToCar(await getCar(env, before.id)) });
   }
@@ -527,6 +582,48 @@ async function serveSiteFile(request, env, url) {
   return new Response(request.method === "HEAD" ? null : obj.body, { headers });
 }
 
+/* ------------------------------------------------- editable page SEO */
+
+const PAGE_KEYS = { "/": "home", "/fleet": "fleet", "/pricing": "pricing", "/offers": "offers", "/about": "about", "/contact": "contact" };
+let seoCache = { at: 0, rows: null };
+
+async function pageSeo(env, key) {
+  try {
+    if (!seoCache.rows || Date.now() - seoCache.at > 30000) {
+      const { results } = await env.DB.prepare("SELECT page, title, description FROM page_seo").all();
+      seoCache = { at: Date.now(), rows: Object.fromEntries(results.map((r) => [r.page, r])) };
+    }
+  } catch (e) {
+    return null; // table not created yet: use the built-in text
+  }
+  const r = seoCache.rows[key];
+  return r && (r.title || r.description) ? r : null;
+}
+
+/** A site file; for the main pages, with the title and description set in the admin's SEO tab. */
+async function staticPage(request, env, url) {
+  const key = request.method === "GET" && PAGE_KEYS[url.pathname];
+  const seo = key ? await pageSeo(env, key) : null;
+  if (!seo) return env.ASSETS ? env.ASSETS.fetch(request) : serveSiteFile(request, env, url);
+  const plain = new Request(request.url, { method: "GET" }); // no If-None-Match: the page text changes with the SEO settings
+  const res = env.ASSETS ? await env.ASSETS.fetch(plain) : await serveSiteFile(plain, env, url);
+  if (res.status !== 200 || !(res.headers.get("content-type") || "").includes("text/html")) return res;
+  const headers = new Headers(res.headers);
+  headers.delete("etag");
+  headers.set("cache-control", "no-cache");
+  const set = (value) => ({ element(el) { el.setAttribute("content", value); } });
+  let rw = new HTMLRewriter();
+  if (seo.title) {
+    rw = rw.on("title", { element(el) { el.setInnerContent(seo.title); } })
+      .on('meta[property="og:title"]', set(seo.title)).on('meta[name="twitter:title"]', set(seo.title));
+  }
+  if (seo.description) {
+    rw = rw.on('meta[name="description"]', set(seo.description))
+      .on('meta[property="og:description"]', set(seo.description)).on('meta[name="twitter:description"]', set(seo.description));
+  }
+  return rw.transform(new Response(res.body, { status: 200, headers }));
+}
+
 async function notFound(env, url) {
   const res = await siteFile(env, url, "/404.html");
   return new Response(res.ok ? res.body : "Not found", { status: 404, headers: { "content-type": "text/html; charset=utf-8" } });
@@ -547,19 +644,18 @@ async function carPage(request, env, url, rawId) {
   if (!row) return notFound(env, url);
   if (!tplRes.ok) throw new Error("Car page template missing (run: npm run build)");
   const car = rowToCar(row);
-  const canonical = url.origin + "/cars/" + car.id;
+  const canonical = SITE + "/cars/" + car.id;
   const offered = car.prices.filter((p) => p > 0);
   const low = Math.min(...offered), high = Math.max(...offered);
   const whatsapp = (settings.whatsapp || "917022083769").replace(/\D/g, "");
-  const title = `${car.name} Self-Drive Rental in Bangalore — from ${inr(car.prices[1])}/day | Miles4Hire`;
-  const desc = `Rent the ${car.name} (${car.category}, ${car.seats} seats, ${car.fuel}, ${car.transmission}) for self-drive in Bangalore. ` +
-    `12 hours ${inr(car.prices[0])} · 24 hours ${inr(car.prices[1])} · 5 days ${inr(car.prices[2])} · 10 days ${inr(car.prices[3])}` +
-    (car.prices[4] ? ` · 30 days ${inr(car.prices[4])}` : " · monthly and custom plans") + ". GST inclusive. Book on WhatsApp.";
+  const auto = carSeoDefaults(car);
+  const title = car.seo.title || auto.title;
+  const desc = car.seo.description || auto.description;
   const ld = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: `${car.name} — self-drive rental`,
-    image: [shareImage(car, url.origin)],
+    image: [shareImage(car, SITE)],
     description: desc,
     category: car.category,
     brand: { "@type": "Brand", name: "Miles4Hire" },
@@ -569,10 +665,11 @@ async function carPage(request, env, url, rawId) {
     TITLE: h(title),
     DESC: h(desc),
     URL: h(canonical),
-    OGIMAGE: h(shareImage(car, url.origin)),
+    OGIMAGE: h(shareImage(car, SITE)),
     JSONLD: JSON.stringify(ld).replace(/</g, "\\u003c"),
     ID: h(car.id),
     NAME: h(car.name),
+    ALT: h(car.seo.alt || auto.alt),
     CATEGORY: h(car.category),
     SEATS: h(car.seats),
     FUEL: h(car.fuel),
@@ -593,14 +690,14 @@ async function carPage(request, env, url, rawId) {
 
 async function sitemap(env, url) {
   const { results } = await env.DB.prepare("SELECT id, updated_at FROM cars WHERE active = 1 ORDER BY sort_order, name").all();
-  const urls = STATIC_PAGES.map((p) => `<url><loc>${h(url.origin + p)}</loc></url>`)
-    .concat(results.map((r) => `<url><loc>${h(url.origin + "/cars/" + r.id)}</loc>${r.updated_at ? `<lastmod>${h(String(r.updated_at).slice(0, 10))}</lastmod>` : ""}</url>`));
+  const urls = STATIC_PAGES.map((p) => `<url><loc>${h(SITE + p)}</loc></url>`)
+    .concat(results.map((r) => `<url><loc>${h(SITE + "/cars/" + r.id)}</loc>${r.updated_at ? `<lastmod>${h(String(r.updated_at).slice(0, 10))}</lastmod>` : ""}</url>`));
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
   return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300" } });
 }
 
 function robots(url) {
-  return new Response(`User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /templates/\n\nSitemap: ${url.origin}/sitemap.xml\n`, {
+  return new Response(`User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /templates/\n\nSitemap: ${SITE}/sitemap.xml\n`, {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" },
   });
 }

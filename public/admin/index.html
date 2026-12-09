@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/admin/admin.css?v=1579c8667c">
+<link rel="stylesheet" href="/admin/admin.css?v=4e51a9e4ad">
 </head>
 <body>
 
@@ -21,6 +21,7 @@
     <p class="muted">Manage cars, prices, options and campaign analytics.</p>
     <label>Email<input type="email" id="login-email" autocomplete="username" required></label>
     <label>Password<input type="password" id="login-pass" autocomplete="current-password" required></label>
+    <label class="check login__remember"><input type="checkbox" id="login-remember"> Keep me signed in <span class="muted-inline">(90 days on this device)</span></label>
     <button type="submit" class="btn btn--gold btn--block">Sign in</button>
     <p class="form-error" id="login-error" role="alert"></p>
     <p class="muted login__help">Forgot your password? Ask an owner for a reset link.</p>
@@ -39,6 +40,7 @@
     <label>Password<input type="password" id="link-pass" autocomplete="new-password" minlength="10" required></label>
     <label>Type the password again<input type="password" id="link-pass2" autocomplete="new-password" minlength="10" required></label>
     <p class="muted" id="link-rule">At least 10 characters.</p>
+    <label class="check login__remember"><input type="checkbox" id="link-remember"> Keep me signed in <span class="muted-inline">(90 days on this device)</span></label>
     <button type="submit" class="btn btn--gold btn--block" id="link-submit">Create account</button>
     <p class="form-error" id="link-error" role="alert"></p>
   </form>
@@ -55,6 +57,7 @@
         <button type="button" class="tab" role="tab" data-tab="options" aria-selected="false">Options</button>
         <button type="button" class="tab" role="tab" data-tab="analytics" aria-selected="false">Analytics</button>
         <button type="button" class="tab" role="tab" data-tab="links" aria-selected="false">Campaign links</button>
+        <button type="button" class="tab" role="tab" data-tab="seo" aria-selected="false">SEO</button>
         <button type="button" class="tab" role="tab" data-tab="users" aria-selected="false" data-owner-only hidden>Users</button>
         <button type="button" class="tab" role="tab" data-tab="account" aria-selected="false">My account</button>
       </nav>
@@ -198,6 +201,25 @@
     </section>
 
     <!-- Users (owners) -->
+    <section class="panel" id="tab-seo" role="tabpanel" hidden>
+      <div class="panel__head">
+        <div>
+          <h1>SEO</h1>
+          <p class="muted">The title and description Google shows for each page. Leave a box empty to use the built-in text (shown in grey). Each car has its own SEO settings in its editor: Cars → Edit → SEO.</p>
+        </div>
+      </div>
+      <div class="card seo-help">
+        <strong>For Google</strong>
+        <ul class="small">
+          <li>Sitemap (every page and car, updated automatically): <a href="/sitemap.xml" target="_blank" rel="noopener">/sitemap.xml</a></li>
+          <li>Search engine rules: <a href="/robots.txt" target="_blank" rel="noopener">/robots.txt</a> (the admin is kept out of search results)</li>
+          <li>Submit <strong>https://miles4hire.in/sitemap.xml</strong> once in Google Search Console (Sitemaps). Google then finds new cars on its own.</li>
+          <li>Good lengths: title up to 60 characters, description 120–160. Longer text gets cut off on Google.</li>
+        </ul>
+      </div>
+      <div id="seo-list"><p class="muted">Loading…</p></div>
+    </section>
+
     <section class="panel" id="tab-users" role="tabpanel" hidden>
       <div class="panel__head">
         <div>
@@ -314,6 +336,18 @@
           <label class="check"><input type="checkbox" id="f-pick"> Show in Editor's Picks</label>
         </div>
       </div>
+      <details class="seo-box" id="car-seo">
+        <summary>SEO — how this car shows on Google</summary>
+        <div class="serp" id="car-serp" aria-hidden="true"></div>
+        <label>Page address
+          <span class="slug-field"><span class="slug-field__base">miles4hire.in/cars/</span><input id="f-slug" maxlength="60" placeholder="made from the car name" autocomplete="off"></span>
+          <span class="muted-inline small" id="slug-note">Lowercase words and dashes. It can't be changed after the car is added, so links keep working.</span>
+        </label>
+        <label>SEO title <span class="count" id="c-seo-title"></span><input id="f-seo-title" maxlength="70"></label>
+        <label>Meta description <span class="count" id="c-seo-desc"></span><textarea id="f-seo-desc" maxlength="170" rows="3"></textarea></label>
+        <label>Photo alt text <span class="muted-inline">(describes the photo for Google Images and screen readers)</span><input id="f-alt" maxlength="125"></label>
+        <p class="muted small">Leave a box empty to use the automatic text shown in grey. It updates by itself when you change the name or prices.</p>
+      </details>
       <p class="form-error" id="car-error" role="alert"></p>
     </div>
     <div class="editor__foot">
@@ -362,6 +396,6 @@
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/admin/admin.js?v=b9f35b9331"></script>
+<script src="/admin/admin.js?v=d3de66414f"></script>
 </body>
 </html>
