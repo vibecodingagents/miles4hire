@@ -448,11 +448,12 @@ a.contact-card:hover { border-color: var(--gold); }
 .toast.is-shown { transform: translate(-50%, 0); }
 
 /* ---------- Reveal on scroll ---------- */
-.reveal { opacity: 0; transform: translateY(16px); transition: opacity .6s ease, transform .6s ease; }
-.reveal.is-visible { opacity: 1; transform: none; }
+/* Only animate when JavaScript is running; without it everything stays visible. */
+.js .reveal { opacity: 0; transform: translateY(16px); transition: opacity .6s ease, transform .6s ease; }
+.js .reveal.is-visible { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
-  .reveal { opacity: 1; transform: none; }
+  .js .reveal { opacity: 1; transform: none; }
 }
 
 /* ==========================================================================
@@ -550,3 +551,14 @@ a.contact-card:hover { border-color: var(--gold); }
 /* Native date inputs: keep them inside their grid cell on iOS/Android */
 input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; display: block; }
 input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+
+/* No-JavaScript fallback for small screens: show the page links as a simple row */
+@media (max-width: 960px) {
+  html:not(.js) .menu-toggle { display: none; }
+  html:not(.js) .mobile-nav {
+    position: static; opacity: 1; visibility: visible; transform: none; overflow: visible;
+    display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 0 20px 12px; border-bottom: 1px solid var(--line);
+  }
+  html:not(.js) .mobile-nav a.link { border: 0; padding: 4px 0; font-size: 18px; }
+  html:not(.js) .mobile-nav .mobile-nav__actions { display: none; }
+}

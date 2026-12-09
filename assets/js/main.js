@@ -330,6 +330,10 @@
     $$(".reveal:not(.is-visible)", root).forEach(function (el) { if (io) io.observe(el); else el.classList.add("is-visible"); });
   }
   revealAll(document);
+  /* Safety net: never leave content hidden (e.g. in previews where scrolling isn't observed). */
+  setTimeout(function () {
+    $$(".reveal:not(.is-visible)").forEach(function (el) { el.classList.add("is-visible"); });
+  }, 2500);
 
   var yr = $("#year");
   if (yr) yr.textContent = new Date().getFullYear();

@@ -1,0 +1,580 @@
+"""Builds the 5 HTML pages (shared header, footer, cookie bar, booking modal) and
+bakes the car cards into the HTML from assets/js/cars.js, so the site shows its
+full content even before (or without) JavaScript.
+
+Run after editing cars.js or any page text:   python3 scripts/build.py
+"""
+import json, os, re
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..") + os.sep
+
+
+def load_cars():
+    src = open(OUT + "assets/js/cars.js", encoding="utf-8").read()
+    def grab(name):
+        m = re.search(r"window\." + name + r"\s*=\s*(\[.*?\]);", src, re.S)
+        body = re.sub(r"(?m)^\s*/\*.*?\*/", "", m.group(1))
+        body = re.sub(r"([{,]\s*)([A-Za-z_]\w*)\s*:", r'\1"\2":', body)  # quote keys
+        return json.loads(body)
+    return grab("M4H_CARS"), grab("M4H_FLEET_ORDER")
+
+
+CARS, FLEET_ORDER = load_cars()
+BY_ID = {c["id"]: c for c in CARS}
+ORDERED = [BY_ID[i] for i in FLEET_ORDER if i in BY_ID]
+DUR = [("12H", "12 Hours", "12 HR"), ("24H", "24 Hours", "24 HR"), ("5 Days", "5 Days", "5 DAY"), ("10 Days", "10 Days", "10 DAY")]
+
+ARROW = '<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
+PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'
+CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'
+PHONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>'
+CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"/></svg>'
+MAIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>'
+CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
+CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>'
+SLIDERS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'
+IG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>'
+FB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3.5h-2.5A3.5 3.5 0 0 0 9 7v3H6.5v3.5H9v7h3.5v-7H15l.5-3.5h-3V7.5c0-.6.4-1 1-1H15z"/></svg>'
+LI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5v10M5 5.2v.1M10 19.5v-10M10 13.5c0-2.4 1.6-4 3.7-4s3.3 1.4 3.3 4v6"/></svg>'
+
+NAV = [("fleet", "Fleet", "fleet.html"), ("pricing", "Pricing", "pricing.html"), ("about", "About", "about.html"), ("contact", "Contact", "contact.html")]
+
+# ---------------------------------------------------------------- car cards (mirror assets/js/main.js)
+SEATS_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.5c2 .2 3.4 1.6 4 4"/></svg>'
+FUEL_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v14M3 20h12M4 10h10M14 9l3 2v6.5a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg>'
+GEAR_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>'
+
+
+def inr(n):
+    s = str(int(n))
+    if len(s) > 3:
+        head, tail = s[:-3], s[-3:]
+        parts = []
+        while len(head) > 2:
+            parts.insert(0, head[-2:]); head = head[:-2]
+        if head: parts.insert(0, head)
+        s = ",".join(parts) + "," + tail
+    return "₹" + s
+
+
+def esc(t):
+    return str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def badge_cls(b):
+    return {"Popular": "badge badge--orange", "Adventure": "badge badge--navy"}.get(b, "badge")
+
+
+def media(c, extra=""):
+    return (f'<div class="car-card__media"><img src="assets/img/cars/{c["id"]}.webp" alt="{esc(c["name"])} self-drive rental in Bangalore" '
+            f'loading="lazy" decoding="async" width="480" height="270">{extra}</div>')
+
+
+def book(c, label):
+    return f'<button type="button" class="btn btn--gold btn--block " data-book="{c["id"]}">{label} {ARROW}</button>'
+
+
+def dot_specs(c):
+    return (f'<div class="specs"><span>{c["seats"]} Seats</span><i class="dot"></i><span>{esc(c["fuel"])}</span>'
+            f'<i class="dot"></i><span>{esc(c["transmission"])}</span></div>')
+
+
+def icon_specs(c):
+    return (f'<div class="specs specs--icons"><span>{SEATS_I}{c["seats"]} seats</span><span>{FUEL_I}{esc(c["fuel"])}</span>'
+            f'<span>{GEAR_I}{esc(c["transmission"])}</span></div>')
+
+
+def home_card(c):
+    p = c["prices"]
+    return (f'<article class="car-card reveal" data-category="{c["category"]}">' + media(c, f'<span class="tag">{c["category"]}</span>') +
+            f'<div class="car-card__body"><h3 class="car-card__name">{esc(c["name"])}</h3>' + dot_specs(c) +
+            f'<div class="price-box"><div><small>12 Hours</small><strong>{inr(p[0])}</strong></div>'
+            f'<div class="is-hl"><small>24 Hours</small><strong>{inr(p[1])}</strong></div>'
+            f'<div><small>5 Days</small><strong>{inr(p[2])}</strong></div>'
+            f'<div><small>10 Days</small><strong>{inr(p[3])}</strong></div></div>' + book(c, "Book Now") + '</div></article>')
+
+
+def fleet_card(c):
+    p = c["prices"]
+    badge = f'<span class="{badge_cls(c["badge"])}">{c["badge"]}</span>' if c.get("badge") else ""
+    cells = "".join(f'<div class="{"is-hl" if i == 1 else ""}"><strong>{inr(p[i])}</strong><small>{d[0]}</small></div>' for i, d in enumerate(DUR))
+    return (f'<article class="car-card car-card--fleet reveal" data-id="{c["id"]}" data-category="{c["category"]}">' +
+            media(c, badge + f'<span class="tag tag--right">{c["category"]}</span>') +
+            f'<div class="car-card__body"><h3 class="car-card__name">{esc(c["name"])}</h3>' + icon_specs(c) +
+            f'<div class="price-strip">{cells}</div>' + book(c, "Book Now") + '</div></article>')
+
+
+def pricing_card(c, d=1):
+    p = c["prices"]
+    cells = "".join(f'<div><small>{x[2]}</small><strong>{inr(p[i])}</strong></div>' for i, x in enumerate(DUR))
+    return (f'<article class="car-card car-card--pricing reveal" data-category="{c["category"]}">' + media(c, f'<span class="tag">{c["category"]}</span>') +
+            f'<div class="car-card__body"><div class="car-card__head"><h3 class="car-card__name">{esc(c["name"])}</h3>'
+            f'<div class="big-price"><strong>{inr(p[d])}</strong><small>{DUR[d][1]}</small></div></div>' + dot_specs(c) +
+            f'<div class="price-strip">{cells}</div>' + book(c, "Book This Car") + '</div></article>')
+
+
+HOME_CARDS = "".join(home_card(c) for c in CARS)
+PICKS_CARDS = "".join(fleet_card(c) for c in CARS if c.get("pick"))
+FLEET_CARDS = "".join(fleet_card(c) for c in ORDERED)
+PRICING_CARDS = "".join(pricing_card(c) for c in ORDERED)
+
+
+
+def head(title, desc, page):
+    return f'''<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<meta name="description" content="{desc}">
+<meta name="theme-color" content="#faf9f6">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{desc}">
+<meta property="og:image" content="assets/img/hero-car.jpg">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="{page}">
+<script>document.documentElement.classList.add("js")</script>
+<a class="sr-only" href="#main">Skip to content</a>
+'''
+
+
+def header(page):
+    links = "".join(f'<a href="{h}"{" class=\"is-active\" aria-current=\"page\"" if k == page else ""}>{n}</a>' for k, n, h in NAV)
+    mlinks = "".join(f'<a class="link{" is-active" if k == page else ""}" href="{h}">{n}</a>' for k, n, h in NAV)
+    return f'''<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html" aria-label="Miles4Hire home"><img src="assets/img/logo.png" alt="Miles4Hire" width="185" height="26"></a>
+    <nav class="nav" aria-label="Main">{links}</nav>
+    <div class="header-actions">
+      <button type="button" class="signin" data-signin>Sign In</button>
+      <button type="button" class="btn btn--gold" data-book>Book Now</button>
+      <button type="button" class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav"><span></span></button>
+    </div>
+  </div>
+</header>
+<div class="mobile-nav" id="mobile-nav">
+  <a class="link{" is-active" if page == "home" else ""}" href="index.html">Home</a>{mlinks}
+  <div class="mobile-nav__actions">
+    <button type="button" class="btn btn--gold" data-book>Book Now {ARROW}</button>
+    <a class="btn btn--ghost" href="https://wa.me/917022083769" target="_blank" rel="noopener">{CHAT} Chat on WhatsApp</a>
+    <button type="button" class="btn btn--ghost" data-signin>Sign In</button>
+  </div>
+</div>
+<main id="main">
+'''
+
+
+FOOTER = f'''</main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <a class="footer-logo" href="index.html" aria-label="Miles4Hire home"><img src="assets/img/logo.png" alt="Miles4Hire" width="185" height="26"></a>
+        <p class="footer-about">Bangalore's premium self-drive car rental. Your road, your rules — drive the car you deserve.</p>
+      </div>
+      <div>
+        <h4 class="footer-title">Quick Links</h4>
+        <ul class="footer-links">
+          <li><a href="fleet.html">Browse Fleet</a></li>
+          <li><a href="pricing.html">Pricing &amp; Plans</a></li>
+          <li><a href="about.html#how-it-works">How It Works</a></li>
+          <li><a href="pricing.html#faq">FAQs</a></li>
+          <li><a href="contact.html">Contact Us</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="footer-title">Contact</h4>
+        <address class="footer-contact">
+          <span>123 MG Road, Bengaluru<br>Karnataka 560001</span>
+          <a href="tel:+918012345678">+91 80 1234 5678</a>
+          <a href="mailto:hello@miles4hire.in">hello@miles4hire.in</a>
+        </address>
+      </div>
+      <div>
+        <h4 class="footer-title">Follow Us</h4>
+        <div class="socials">
+          <a href="#" aria-label="Instagram">{IG}</a>
+          <a href="#" aria-label="Facebook">{FB}</a>
+          <a href="#" aria-label="LinkedIn">{LI}</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span id="year">2026</span> Miles4Hire. All rights reserved.</span>
+      <span>Self-drive car rental · Bangalore</span>
+    </div>
+  </div>
+</footer>
+
+<div class="cookie" id="cookie" role="region" aria-label="Cookie consent">
+  <div class="container">
+    <div>
+      <h4>Cookie Consent</h4>
+      <p>We serve cookies. We use tools, such as cookies, to enable essential services and functionality on our site and to collect data on how visitors interact with our site, products and services. By clicking Accept, you agree to our use of these tools for advertising, analytics and support.</p>
+    </div>
+    <div class="cookie__actions">
+      <button type="button" class="btn btn--decline" data-cookie="declined">Decline</button>
+      <button type="button" class="btn btn--gold" data-cookie="accepted">Accept</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="book-modal" role="dialog" aria-modal="true" aria-labelledby="book-title">
+  <div class="modal__backdrop" data-close></div>
+  <div class="modal__dialog">
+    <button type="button" class="modal__close" aria-label="Close" data-close>&times;</button>
+    <h2 id="book-title">Book Your Car</h2>
+    <p class="lead">Pick your car and dates — we'll confirm your booking on WhatsApp.</p>
+    <form class="form" id="book-form" novalidate>
+      <div class="full"><label for="b-car">Car <i>*</i></label><select id="b-car" required></select></div>
+      <div><label for="b-duration">Duration <i>*</i></label>
+        <select id="b-duration" required><option value="0">12 Hours</option><option value="1" selected>24 Hours</option><option value="2">5 Days</option><option value="3">10 Days</option></select></div>
+      <div><label for="b-pickup">Pick-up <i>*</i></label>
+        <select id="b-pickup" required><option>Our Bangalore hub</option><option>Doorstep delivery</option><option>Airport delivery</option></select></div>
+      <div><label for="b-start">Pick-up date <i>*</i></label><input type="date" id="b-start" required></div>
+      <div><label for="b-time">Pick-up time <i>*</i></label><input type="time" id="b-time" value="09:00" required></div>
+      <div><label for="b-name">Full Name <i>*</i></label><input id="b-name" autocomplete="name" placeholder="Rahul Sharma" required></div>
+      <div><label for="b-phone">Phone <i>*</i></label><input id="b-phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" pattern="[0-9+ ()-]{{8,}}" required></div>
+      <div class="quote"><span>Estimated total (incl. GST)</span><strong id="b-price">—</strong></div>
+      <button type="submit" class="btn btn--gold btn--lg full">Send Booking on WhatsApp {ARROW}</button>
+    </form>
+  </div>
+</div>
+
+<script src="assets/js/cars.js"></script>
+<script src="assets/js/main.js"></script>
+</body>
+</html>
+'''
+
+
+def page(fname, title, desc, key, body):
+    open(OUT + fname, "w").write(head(title, desc, key) + header(key) + body + FOOTER)
+
+
+# ---------------------------------------------------------------- HOME
+home = f'''
+<section class="hero accent-bar">
+  <div class="hero__content">
+    <div class="hero__inner">
+      <span class="eyebrow">Self-Drive Car Rental · Bangalore</span>
+      <h1>Drive the Car <em>You Deserve</em></h1>
+      <p class="hero__lead">Bangalore's finest self-drive car rental. Choose your car, set your route, and go — no driver, no hassle.</p>
+      <form class="search-card" id="hero-search">
+        <label class="field-label" for="s-loc">Pick-up Location</label>
+        <div class="input-icon">{PIN}<input id="s-loc" value="Bangalore" readonly></div>
+        <div class="search-card__row">
+          <div><label class="field-label" for="s-start">Start Date</label><div class="input-icon">{CAL}<input type="date" id="s-start" aria-label="Start date"></div></div>
+          <div><label class="field-label" for="s-end">End Date</label><div class="input-icon">{CAL}<input type="date" id="s-end" aria-label="End date"></div></div>
+          <button type="submit" class="btn btn--gold">Find a Car {ARROW}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="hero__media"><img src="assets/img/hero-car.jpg" alt="Silver car in a studio" fetchpriority="high" width="1000" height="771"></div>
+</section>
+
+<section class="section" id="fleet">
+  <div class="container">
+    <span class="eyebrow">Our Fleet</span>
+    <h2 class="section-title">A Car for Every Journey</h2>
+    <p class="section-sub">From city commutes to weekend escapes — pick the perfect drive.</p>
+    <div class="car-grid" id="home-cars">{HOME_CARDS}</div>
+  </div>
+</section>
+
+<section class="section section--alt">
+  <div class="container">
+    <span class="eyebrow">Why Miles4Hire</span>
+    <h2 class="section-title">Built for the Discerning Driver</h2>
+    <div class="features">
+      <div class="feature reveal"><div class="feature__num">01</div><h3>Zero Hidden Charges</h3><p>Transparent pricing from the start. What you see is what you pay.</p></div>
+      <div class="feature reveal"><div class="feature__num">02</div><h3>Flexible Pickup</h3><p>Pick up at our hub or get the car delivered to your doorstep.</p></div>
+      <div class="feature reveal"><div class="feature__num">03</div><h3>Fully Insured</h3><p>Every car comes with comprehensive insurance for your peace of mind.</p></div>
+      <div class="feature reveal"><div class="feature__num">04</div><h3>24/7 Roadside Support</h3><p>Our team is always on call, wherever your journey takes you.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <span class="eyebrow">What Customers Say</span>
+    <h2 class="section-title">Trusted by Bangalore Drivers</h2>
+    <div class="testimonials">
+      <figure class="testimonial reveal">
+        <div class="stars" aria-label="5 out of 5 stars">{STAR * 5}</div>
+        <blockquote>“Booked a Creta for a Coorg trip — the car was spotless, the process was seamless. Miles4Hire is now my go-to for every road trip.”</blockquote>
+        <cite>Arjun Mehta<span>Indiranagar, Bangalore</span></cite>
+      </figure>
+      <figure class="testimonial reveal">
+        <div class="stars" aria-label="5 out of 5 stars">{STAR * 5}</div>
+        <blockquote>“Finally a rental service that doesn't surprise you with hidden fees. Clean cars, honest pricing, and great support. Highly recommended.”</blockquote>
+        <cite>Priya Sharma<span>Koramangala, Bangalore</span></cite>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="cta-dark">
+  <img class="cta-dark__bg" src="assets/img/cta-night-city.jpg" alt="" loading="lazy">
+  <div class="container">
+    <h2>Your Next Drive Starts Here</h2>
+    <p>Join thousands of Bangaloreans who choose Miles4Hire for every journey — weekend escapes, daily commutes, and everything in between.</p>
+    <button type="button" class="btn btn--gold btn--lg" data-book>Book Now {ARROW}</button>
+  </div>
+</section>
+'''
+page("index.html", "Miles4Hire — Self-Drive Car Rental in Bangalore",
+     "Bangalore's finest self-drive car rental. 13 cars from ₹1,850 — hatchbacks, sedans, SUVs, MPVs and MUVs. No hidden charges, fully insured, doorstep delivery.",
+     "home", home)
+
+# ---------------------------------------------------------------- FLEET
+cats = ["All", "Hatchback", "Sedan", "SUV", "MPV", "MUV"]
+tabs = "".join(f'<button type="button" class="cat-tab{" is-active" if c == "All" else ""}" role="tab" data-cat="{c}" aria-selected="{"true" if c == "All" else "false"}">{c}</button>' for c in cats)
+fleet = f'''
+<section class="page-head" style="padding-bottom:64px">
+  <div class="container">
+    <span class="eyebrow">Our Fleet</span>
+    <h1>Drive the Car<br><span class="gold-text">You Deserve</span></h1>
+    <p>{len(CARS)} cars across {len({c["category"] for c in CARS})} categories. Every one serviced, insured, and ready to go.</p>
+    <div class="cat-tabs" role="tablist" aria-label="Car category">{tabs}</div>
+  </div>
+</section>
+
+<section class="picks">
+  <div class="container">
+    <div class="picks__head"><span class="eyebrow">Editor's Picks</span><h2>Most Popular Drives</h2></div>
+    <div class="car-grid" id="fleet-picks">{PICKS_CARDS}</div>
+  </div>
+</section>
+
+<section class="fleet-list">
+  <div class="container">
+    <div class="toolbar">
+      <p>Showing <strong id="fleet-count">{len(CARS)}</strong> cars</p>
+      <button type="button" class="filters-btn" id="filters-toggle" aria-expanded="false" aria-controls="filter-panel">{SLIDERS} Filters <span class="count" id="filter-count" hidden>0</span></button>
+    </div>
+    <div class="filter-panel" id="filter-panel">
+      <div><label class="field-label" for="f-trans">Transmission</label><select id="f-trans"><option value="">Any</option><option>Manual</option><option>Automatic</option></select></div>
+      <div><label class="field-label" for="f-fuel">Fuel</label><select id="f-fuel"><option value="">Any</option><option>Petrol</option><option>Diesel</option><option>CNG</option></select></div>
+      <div><label class="field-label" for="f-seats">Seats</label><select id="f-seats"><option value="">Any</option><option value="5">5+ seats</option><option value="6">6+ seats</option><option value="7">7 seats</option></select></div>
+      <button type="button" class="btn btn--ghost" id="f-reset">Reset</button>
+    </div>
+    <div class="car-grid" id="fleet-cars">{FLEET_CARDS}</div>
+    <p class="empty" id="fleet-empty">No cars match these filters. Try resetting them.</p>
+  </div>
+</section>
+
+<section class="help-band">
+  <div class="container">
+    <div>
+      <h2>Not Sure Which Car?</h2>
+      <p>Call or WhatsApp us and we'll help you pick the right one for your trip.</p>
+    </div>
+    <div class="help-band__actions">
+      <a class="btn btn--gold" href="tel:+917022083769">{PHONE} +91 70220 83769</a>
+      <a class="btn btn--ghost" href="https://wa.me/917022083769" target="_blank" rel="noopener">{CHAT} Chat on WhatsApp</a>
+    </div>
+  </div>
+</section>
+'''
+page("fleet.html", "Our Fleet — Miles4Hire Self-Drive Cars in Bangalore",
+     "Browse 13 self-drive cars in Bangalore: Alto, Swift, Baleno, Dzire, Venue, Thar, XUV 700, Ertiga, XL6, Innova Crysta and more.",
+     "fleet", fleet)
+
+# ---------------------------------------------------------------- PRICING
+durs = ["12 Hours", "24 Hours", "5 Days", "10 Days"]
+dtabs = "".join(f'<button type="button" class="duration-tab{" is-active" if i == 1 else ""}" data-d="{i}" aria-pressed="{"true" if i == 1 else "false"}">{d}</button>' for i, d in enumerate(durs))
+chips = "".join(f'<button type="button" class="chip{" is-active" if c == "All" else ""}" data-cat="{c}" aria-pressed="{"true" if c == "All" else "false"}">{c}</button>' for c in cats)
+faqs = [
+    ("What documents do I need to rent a car?", "A valid Indian driving licence (held for at least one year) and your Aadhaar card. Please carry the originals at pick-up; we verify them before handing over the keys."),
+    ("Is fuel included in the price?", "No. Fuel, tolls and parking are paid by the renter. Every car is handed over with fuel, and we ask that you return it at the same level."),
+    ("Can I take the car outside Bangalore?", "Yes. Outstation trips to Coorg, Mysore, Ooty, Goa and beyond are welcome. Just tell us your route when you book."),
+    ("What is the security deposit?", "A refundable security deposit is collected at pick-up. The amount depends on the car category, and it is refunded after the car is returned and checked."),
+    ("Can I extend my rental period?", "Yes, subject to availability. Call or WhatsApp us before your rental ends and we'll extend it at the regular rate."),
+]
+faq_html = "".join(f'''<div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">{q}{CHEV}</button><div class="faq-a"><div><p>{a}</p></div></div></div>''' for q, a in faqs)
+pricing = f'''
+<section class="page-head">
+  <div class="container">
+    <span class="eyebrow">Pricing</span>
+    <h1>Simple, Transparent Pricing</h1>
+    <p>No hidden charges. No surprises. Just honest rates for every journey.</p>
+  </div>
+</section>
+
+<section class="pricing-tools">
+  <div class="container">
+    <div class="duration-tabs" aria-label="Rental duration">{dtabs}</div>
+    <div class="chip-row" aria-label="Car category">{chips}</div>
+    <p class="price-note">All prices are inclusive of GST. Fuel, tolls, and parking are to be borne by the renter. A refundable security deposit is collected at the time of booking.</p>
+    <div class="car-grid" id="pricing-cars">{PRICING_CARDS}</div>
+  </div>
+</section>
+
+<section class="section section--alt" style="margin-top:104px">
+  <div class="container">
+    <h2 class="section-title">What's Included</h2>
+    <div class="included">
+      <div class="included-card reveal"><div class="check">{CHECK}</div><h3>GST Inclusive</h3><p>All displayed prices include GST — no surprise tax at checkout.</p></div>
+      <div class="included-card reveal"><div class="check">{CHECK}</div><h3>Comprehensive Insurance</h3><p>Every car is fully insured. Drive with complete peace of mind.</p></div>
+      <div class="included-card reveal"><div class="check">{CHECK}</div><h3>Unlimited Kilometres</h3><p>Drive as far as you want within Bangalore. No per-km charges for city use.</p></div>
+      <div class="included-card reveal"><div class="check">{CHECK}</div><h3>24/7 Roadside Assistance</h3><p>Our support team is always on call, wherever your journey takes you.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="faq">
+  <div class="container">
+    <div class="faq">
+      <h2>Frequently Asked Questions</h2>
+      {faq_html}
+    </div>
+  </div>
+</section>
+
+<section class="cta-light section--cream">
+  <div class="container">
+    <h2>Ready to Hit the Road?</h2>
+    <p>Pick your car and book in minutes. No hidden fees, no hassle.</p>
+    <a class="btn btn--gold btn--lg" href="fleet.html">Browse Fleet {ARROW}</a>
+  </div>
+</section>
+'''
+page("pricing.html", "Pricing — Miles4Hire Self-Drive Car Rental Bangalore",
+     "Honest self-drive rental rates in Bangalore for 12 hours, 24 hours, 5 days and 10 days. GST inclusive, fully insured, no hidden charges.",
+     "pricing", pricing)
+
+# ---------------------------------------------------------------- ABOUT
+areas = ["Indiranagar", "Koramangala", "Whitefield", "HSR Layout", "Jayanagar", "Marathahalli", "Electronic City", "Hebbal"]
+area_html = "".join(f'<span class="area">{PIN}{a}</span>' for a in areas)
+about = f'''
+<section class="about-hero accent-bar">
+  <div class="container">
+    <span class="eyebrow">About Us</span>
+    <h1>Driven by Honesty,<br><span class="gold-text">Built for Bangalore</span></h1>
+    <p>We started Miles4Hire because we believed Bangalore deserved a self-drive rental service that was transparent, reliable, and genuinely premium.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container story">
+    <div>
+      <span class="eyebrow">Our Story</span>
+      <h2>From 3 Cars to 50+</h2>
+      <p>Miles4Hire was started in 2023 with a simple idea — bring honest, premium self-drive rentals to Bangalore. No hidden charges, no unreliable cars, no compromises.</p>
+      <p>We began with just 3 cars and a commitment to doing things differently. Today, our fleet has grown to 50+ well-maintained vehicles, serving thousands of Bangaloreans every month.</p>
+      <p>From quick city errands to long weekend road trips, we are here to make every drive feel like it was made for you.</p>
+    </div>
+    <div class="stats">
+      <div class="stat reveal"><strong>2023</strong><span>Founded</span></div>
+      <div class="stat reveal"><strong>50+</strong><span>Cars in Fleet</span></div>
+      <div class="stat reveal"><strong>10,000+</strong><span>Happy Customers</span></div>
+      <div class="stat reveal"><strong>4.8★</strong><span>Average Rating</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--alt">
+  <div class="container">
+    <span class="eyebrow">Mission &amp; Values</span>
+    <h2 class="section-title">What We Stand For</h2>
+    <div class="values">
+      <div class="value reveal"><div class="value__num">01</div><div><h3>Radical Transparency</h3><p>Every price you see is the price you pay. No surprise fees, no fine print, no last-minute add-ons.</p></div></div>
+      <div class="value reveal"><div class="value__num">02</div><div><h3>Uncompromising Quality</h3><p>Every car in our fleet is regularly serviced, thoroughly cleaned, and inspected before every rental.</p></div></div>
+      <div class="value reveal"><div class="value__num">03</div><div><h3>Customer First</h3><p>From booking to return, our team is available 24/7 to make your experience seamless and stress-free.</p></div></div>
+      <div class="value reveal"><div class="value__num">04</div><div><h3>Freedom to Explore</h3><p>We believe the best journeys are the ones you plan yourself. We just make sure the car is ready.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how-it-works">
+  <div class="container">
+    <span class="eyebrow">How It Works</span>
+    <h2 class="section-title">Book in 4 Simple Steps</h2>
+    <div class="steps">
+      <div class="step reveal"><div class="step__num">01</div><h3>Choose Your Car</h3><p>Browse our fleet of 13 cars across hatchbacks, sedans, SUVs, MPVs, and MUVs. Filter by category and duration to find your perfect match.</p></div>
+      <div class="step reveal"><div class="step__num">02</div><h3>Pick Your Dates</h3><p>Select your pickup date, time, and rental duration — 12 hours, 24 hours, 5 days, or 10 days. Pricing updates instantly.</p></div>
+      <div class="step reveal"><div class="step__num">03</div><h3>Confirm &amp; Pay</h3><p>Submit your booking with a valid driving licence and Aadhaar. Pay securely online. A refundable deposit is collected at pickup.</p></div>
+      <div class="step reveal"><div class="step__num">04</div><h3>Drive Away</h3><p>Pick up your car at our Bangalore hub or opt for doorstep delivery. Return it fuelled up and you're done.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--alt">
+  <div class="container service">
+    <div>
+      <span class="eyebrow">Service Area</span>
+      <h2>Based in Bangalore, Ready for Anywhere</h2>
+      <p class="service__lead">We operate across Bangalore with pickup available at our central hub. Outstation trips are welcome — just let us know when you book.</p>
+      <div class="areas">{area_html}</div>
+      <p class="service__note">Outstation trips to Coorg, Mysore, Ooty, Goa and beyond are available. Please inform us at the time of booking.</p>
+    </div>
+    <div class="service__media reveal"><img src="assets/img/bangalore-city.jpg" alt="Bangalore skyline at dusk" loading="lazy" width="576" height="432"></div>
+  </div>
+</section>
+
+<section class="cta-light section--cream">
+  <div class="container">
+    <h2>Ready to Drive?</h2>
+    <p>Browse our fleet and book your car in minutes.</p>
+    <a class="btn btn--gold btn--lg" href="pricing.html">View Fleet &amp; Pricing {ARROW}</a>
+  </div>
+</section>
+'''
+page("about.html", "About Us — Miles4Hire Self-Drive Car Rental Bangalore",
+     "Miles4Hire started in 2023 with 3 cars and a promise of honest, premium self-drive rentals. Today 50+ cars serve 10,000+ happy customers across Bangalore.",
+     "about", about)
+
+# ---------------------------------------------------------------- CONTACT
+contact = f'''
+<section class="page-head">
+  <div class="container">
+    <span class="eyebrow">Contact Us</span>
+    <h1>Get in Touch</h1>
+    <p>Have a question about a booking, a car, or anything else? We're here to help.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container contact-grid">
+    <div class="contact-cards">
+      <a class="contact-card" href="tel:+917022083769"><span class="icon-circle">{PHONE}</span><div><small>Phone</small><strong>+91 70220 83769</strong></div></a>
+      <a class="contact-card" href="https://wa.me/917022083769" target="_blank" rel="noopener"><span class="icon-circle">{CHAT}</span><div><small>WhatsApp</small><strong>+91 70220 83769</strong><span>Chat with us on WhatsApp</span></div></a>
+      <a class="contact-card" href="mailto:support@miles4hire.com"><span class="icon-circle">{MAIL}</span><div><small>Email</small><strong>support@miles4hire.com</strong></div></a>
+      <div class="contact-card"><span class="icon-circle">{CLOCK}</span><div><small>Hours</small><strong>Mon – Sun, 7 AM – 10 PM</strong><span>We're available 7 days a week for bookings and support.</span></div></div>
+    </div>
+    <div>
+      <div class="form-head">
+        <h2>Send Us a Message</h2>
+        <p>Fill in the form and we'll get back to you within a few hours.</p>
+      </div>
+      <form class="form" id="contact-form" novalidate>
+        <div><label for="c-name">Full Name <i>*</i></label><input id="c-name" autocomplete="name" placeholder="Rahul Sharma" required></div>
+        <div><label for="c-email">Email Address <i>*</i></label><input id="c-email" type="email" autocomplete="email" placeholder="rahul@example.com" required></div>
+        <div><label for="c-phone">Phone Number</label><input id="c-phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210"></div>
+        <div><label for="c-topic">Topic</label>
+          <select id="c-topic"><option>General enquiry</option><option>New booking</option><option>Existing booking</option><option>Outstation trip</option><option>Corporate / long-term rental</option><option>Feedback</option></select></div>
+        <div class="full"><label for="c-message">Message <i>*</i></label><textarea id="c-message" placeholder="Tell us how we can help..." required></textarea></div>
+        <div class="full" style="display:flex;gap:12px;flex-wrap:wrap">
+          <button type="submit" class="btn btn--gold" data-via="whatsapp">Send Message</button>
+          <button type="submit" class="btn btn--ghost" data-via="email" style="height:48px">Send by Email</button>
+        </div>
+        <p class="form-success" id="form-success" role="status">Thanks! Your message is ready — we'll get back to you within a few hours.</p>
+      </form>
+    </div>
+  </div>
+</section>
+'''
+page("contact.html", "Contact — Miles4Hire Self-Drive Car Rental Bangalore",
+     "Call or WhatsApp +91 70220 83769, email support@miles4hire.com, or send us a message. Open Mon–Sun, 7 AM – 10 PM.",
+     "contact", contact)
+print("built")

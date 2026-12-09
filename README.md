@@ -11,8 +11,15 @@ Static website (HTML, CSS, vanilla JS — no build step). Open `index.html` in a
 | `about.html` | About — story, values, how it works, service area |
 | `contact.html` | Contact — phone, WhatsApp, email, message form |
 
+## Rebuilding the pages
+The car cards are written into the HTML so every page shows its full content even before JavaScript loads. After editing `assets/js/cars.js` or page text in `scripts/build.py`, run:
+
+```bash
+python3 scripts/build.py
+```
+
 ## Where to change things
-- **Cars & prices:** `assets/js/cars.js` (one list feeds every page). Prices are `[12h, 24h, 5 days, 10 days]`.
+- **Cars & prices:** `assets/js/cars.js` (one list feeds every page; run the build afterwards). Prices are `[12h, 24h, 5 days, 10 days]`.
 - **Car photos:** `assets/img/cars/<car-id>.webp`
 - **Logo:** `assets/img/logo.png` (original file: `assets/img/miles4hire-logo-original.jpg`)
 - **Colours & fonts:** the `:root` block at the top of `assets/css/styles.css`
