@@ -755,3 +755,34 @@ page("offers.html", "Offers — Miles4Hire Self-Drive Car Rental Bangalore",
      "offers", offers_body)
 
 print("built")
+
+
+# ---------------------------------------------------------------- cache-busting
+# Give scripts and stylesheets a ?v=<content hash> so browsers fetch the new file as soon as it changes.
+import glob
+import hashlib
+import re as _re
+
+ASSETS = {
+    "assets/css/styles.css": "assets/css/styles.css",
+    "assets/js/main.js": "assets/js/main.js",
+    "assets/js/cars.js": "assets/js/cars.js",
+    "/admin/admin.css": "admin/admin.css",
+    "/admin/admin.js": "admin/admin.js",
+}
+VERSIONS = {ref: hashlib.sha256(open(OUT + path, "rb").read()).hexdigest()[:10] for ref, path in ASSETS.items()}
+pattern = _re.compile(r'((?:href|src)=")(/?)(' + "|".join(_re.escape(r.lstrip("/")) for r in ASSETS) + r')(?:\?v=[0-9a-f]+)?"')
+
+
+def _version(m):
+    ref = m.group(2) + m.group(3)
+    key = ref if ref in VERSIONS else ref.lstrip("/")
+    return f'{m.group(1)}{ref}?v={VERSIONS[key]}"'
+
+
+for page in glob.glob(OUT + "**/*.html", recursive=True):
+    html = open(page, encoding="utf-8").read()
+    new = pattern.sub(_version, html)
+    if new != html:
+        open(page, "w", encoding="utf-8").write(new)
+print("versioned", ", ".join(f"{k}={v}" for k, v in VERSIONS.items()))

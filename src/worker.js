@@ -519,7 +519,8 @@ async function serveSiteFile(request, env, url) {
   const headers = new Headers({
     "content-type": MIME[ext] || "application/octet-stream",
     etag: obj.httpEtag,
-    "cache-control": ext === "html" ? "public, max-age=0, must-revalidate" : "public, max-age=3600",
+    // pages, scripts and styles are re-checked every time (cheap 304s via ETag); pictures are kept a day
+    "cache-control": ["html", "css", "js", "json", "xml", "txt"].includes(ext) ? "public, max-age=0, must-revalidate" : "public, max-age=86400",
     "x-content-type-options": "nosniff",
   });
   if (!("body" in obj)) return new Response(null, { status: 304, headers });
