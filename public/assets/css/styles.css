@@ -107,8 +107,6 @@ p { margin: 0; }
 .nav a:hover::after, .nav a.is-active::after { transform: scaleX(1); }
 .nav a.is-active { color: var(--ink); }
 .header-actions { display: flex; align-items: center; gap: 16px; }
-.signin { font-size: 15px; color: #3a372f; background: none; border: 0; cursor: pointer; padding: 6px 2px; }
-.signin:hover { color: var(--ink); }
 .menu-toggle {
   display: none; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: var(--radius);
   background: #fff; cursor: pointer; align-items: center; justify-content: center;
@@ -474,7 +472,7 @@ a.contact-card:hover { border-color: var(--gold); }
 
 @media (max-width: 960px) {
   :root { --header-h: 68px; }
-  .nav, .header-actions .signin, .header-actions .btn { display: none; }
+  .nav, .header-actions .btn { display: none; }
   .menu-toggle { display: inline-flex; }
   .mobile-nav {
     display: block; position: fixed; top: var(--header-h); left: 0; right: 0; bottom: 0; z-index: 49;

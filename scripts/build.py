@@ -172,7 +172,6 @@ def header(page):
     <a class="brand" href="index.html" aria-label="Miles4Hire home"><img src="assets/img/logo.png" alt="Miles4Hire" width="185" height="26"></a>
     <nav class="nav" aria-label="Main">{links}</nav>
     <div class="header-actions">
-      <button type="button" class="signin" data-signin>Sign In</button>
       <button type="button" class="btn btn--gold" data-book>Book Now</button>
       <button type="button" class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav"><span></span></button>
     </div>
@@ -183,7 +182,6 @@ def header(page):
   <div class="mobile-nav__actions">
     <button type="button" class="btn btn--gold" data-book>Book Now {ARROW}</button>
     <a class="btn btn--ghost" href="https://wa.me/917022083769" target="_blank" rel="noopener">{CHAT} Chat on WhatsApp</a>
-    <button type="button" class="btn btn--ghost" data-signin>Sign In</button>
   </div>
 </div>
 <main id="main">

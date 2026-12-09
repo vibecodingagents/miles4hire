@@ -380,9 +380,6 @@
     clearTimeout(toast._t);
     toast._t = setTimeout(function () { toastEl.classList.remove("is-shown"); }, 3600);
   }
-  $$("[data-signin]").forEach(function (b) {
-    b.addEventListener("click", function () { toast("Online accounts are coming soon. Book now and we'll confirm on WhatsApp."); });
-  });
 
   /* ---------- Booking modal (sends a ready-made WhatsApp message) ---------- */
   var modal = $("#book-modal");
