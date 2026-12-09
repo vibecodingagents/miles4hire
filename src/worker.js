@@ -12,10 +12,14 @@
  *     GET  /cars/<id>                 a landing page for every car (rendered from templates/car.html)
  *     GET  /sitemap.xml, /robots.txt
  *
- *   Admin (password login, signed HttpOnly cookie)
- *     POST /api/admin/login           { password }
+ *   Admin (email + password accounts, signed HttpOnly cookie) — see src/auth.js
+ *     POST /api/admin/login           { email, password }
  *     POST /api/admin/logout
  *     GET  /api/admin/me
+ *     GET  /api/admin/token?t=        what a one-time link is for
+ *     POST /api/admin/accept          use a setup / invite / reset link
+ *     PUT  /api/admin/account         change own name, email, password
+ *     /api/admin/users...             owners: invite, edit, reset, remove users
  *     GET  /api/admin/cars            all cars, including hidden ones
  *     POST /api/admin/cars            add a car
  *     PUT  /api/admin/cars/:id        edit a car
@@ -28,14 +32,13 @@
  *
  * Bindings (wrangler.jsonc): DB (D1), IMAGES (R2), ASSETS (static files)
  *   Without an ASSETS binding (wrangler.r2.jsonc), the site files are served from IMAGES under site/.
- * Secrets: ADMIN_PASSWORD (required), SESSION_SECRET (optional, recommended)
+ * Secrets: SESSION_SECRET (optional; otherwise a random key is kept in the secrets table)
  */
 
-const SESSION_COOKIE = "m4h_admin";
-const SESSION_DAYS = 7;
+import { HttpError, json, readJson } from "./lib.js";
+import { handleAuthApi, requireUser } from "./auth.js";
+
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-const LOGIN_WINDOW_SECONDS = 15 * 60;
-const LOGIN_MAX_FAILURES = 8;
 const IMAGE_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" };
 const SETTING_KEYS = ["categories", "fuels", "transmissions", "badges", "whatsapp"];
 const TRACK_METRICS = new Set(["session", "pageview", "car_view", "book_open", "book_send", "whatsapp", "call", "contact_send", "offer_used"]);
@@ -50,8 +53,9 @@ export default {
     const path = url.pathname;
     // One address for the site: http -> https, www and workers.dev -> https://miles4hire.in
     const host = url.hostname;
-    const toPrimary = host === "www." + PRIMARY_HOST || host.endsWith(".workers.dev");
-    if ((url.protocol === "http:" && host !== "localhost" && host !== "127.0.0.1") || toPrimary) {
+    // (workers.dev keeps serving the site too, as a fallback address)
+    const toPrimary = host === "www." + PRIMARY_HOST;
+    if (!env.LOCAL_DEV && ((url.protocol === "http:" && host !== "localhost" && host !== "127.0.0.1") || toPrimary)) {
       const target = new URL(url);
       target.protocol = "https:";
       if (toPrimary) target.hostname = PRIMARY_HOST;
@@ -75,81 +79,6 @@ export default {
     }
   },
 };
-
-/* ------------------------------------------------------------------ helpers */
-
-class HttpError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
-}
-
-function json(data, status = 200, headers = {}) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
-  });
-}
-
-async function readJson(request) {
-  const type = request.headers.get("content-type") || "";
-  if (!type.includes("application/json")) throw new HttpError(415, "Expected JSON.");
-  try { return await request.json(); } catch { throw new HttpError(400, "Invalid JSON."); }
-}
-
-const enc = new TextEncoder();
-
-function b64url(bytes) {
-  let s = "";
-  for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-async function hmac(secret, message) {
-  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return b64url(await crypto.subtle.sign("HMAC", key, enc.encode(message)));
-}
-
-/** Constant-time string comparison (compares HMACs so lengths never leak). */
-async function safeEqual(a, b) {
-  const k = "m4h-compare";
-  const [x, y] = await Promise.all([hmac(k, String(a)), hmac(k, String(b))]);
-  if (x.length !== y.length) return false;
-  let diff = 0;
-  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
-  return diff === 0;
-}
-
-function sessionSecret(env) {
-  // Changing ADMIN_PASSWORD signs everyone out, because it is part of the key.
-  return (env.SESSION_SECRET || "") + "|" + env.ADMIN_PASSWORD;
-}
-
-function getCookie(request, name) {
-  const header = request.headers.get("cookie") || "";
-  for (const part of header.split(/;\s*/)) {
-    const i = part.indexOf("=");
-    if (i > 0 && part.slice(0, i) === name) return decodeURIComponent(part.slice(i + 1));
-  }
-  return null;
-}
-
-function cookieHeader(value, maxAge, secure) {
-  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}` + (secure ? "; Secure" : "");
-}
-
-async function isAdmin(request, env) {
-  if (!env.ADMIN_PASSWORD) return false;
-  const token = getCookie(request, SESSION_COOKIE);
-  if (!token) return false;
-  const [exp, sig] = token.split(".");
-  if (!exp || !sig || !/^\d+$/.test(exp) || Number(exp) < Date.now() / 1000) return false;
-  return safeEqual(sig, await hmac(sessionSecret(env), "admin:" + exp));
-}
-
-async function requireAdmin(request, env) {
-  if (!(await isAdmin(request, env))) throw new HttpError(401, "Please log in again.");
-  // Mutations must come from our own admin page (blocks cross-site form posts).
-  if (request.method !== "GET" && request.headers.get("x-m4h-admin") !== "1") throw new HttpError(403, "Forbidden.");
-}
 
 /* ----------------------------------------------------------------- settings */
 
@@ -270,18 +199,13 @@ async function handleApi(request, env, url, ctx) {
     return json(await getSettings(env), 200, { "cache-control": "public, max-age=15" });
   }
 
-  // ---- auth
-  if (path === "/api/admin/login" && method === "POST") return login(request, env);
-  if (path === "/api/admin/logout" && method === "POST") {
-    return json({ ok: true }, 200, { "set-cookie": cookieHeader("", 0, url.protocol === "https:") });
-  }
-  if (path === "/api/admin/me" && method === "GET") {
-    return json({ loggedIn: await isAdmin(request, env), configured: !!env.ADMIN_PASSWORD });
-  }
+  // ---- auth (sign in, one-time links, users, own account)
+  const authResponse = await handleAuthApi(request, env, url, path, method);
+  if (authResponse) return authResponse;
 
   // ---- admin only below
   if (!path.startsWith("/api/admin/")) throw new HttpError(404, "Not found.");
-  await requireAdmin(request, env);
+  await requireUser(request, env);
 
   if (path === "/api/admin/cars" && method === "GET") {
     return json({ cars: await listCars(env, true), settings: await getSettings(env) });
@@ -398,29 +322,6 @@ async function handleApi(request, env, url, ctx) {
   }
 
   throw new HttpError(404, "Not found.");
-}
-
-async function login(request, env, url = new URL(request.url)) {
-  if (!env.ADMIN_PASSWORD) throw new HttpError(503, "Admin password is not set up yet.");
-  const ip = request.headers.get("cf-connecting-ip") || "local";
-  const now = Math.floor(Date.now() / 1000);
-  const attempt = await env.DB.prepare("SELECT failures, window_start FROM login_attempts WHERE ip = ?").bind(ip).first();
-  const inWindow = attempt && now - attempt.window_start < LOGIN_WINDOW_SECONDS;
-  if (inWindow && attempt.failures >= LOGIN_MAX_FAILURES) throw new HttpError(429, "Too many attempts. Try again in 15 minutes.");
-
-  const { password } = await readJson(request);
-  if (!(await safeEqual(password || "", env.ADMIN_PASSWORD))) {
-    await env.DB.prepare(
-      `INSERT INTO login_attempts (ip, failures, window_start) VALUES (?, 1, ?)
-       ON CONFLICT(ip) DO UPDATE SET failures = CASE WHEN ? - window_start < ? THEN failures + 1 ELSE 1 END,
-                                     window_start = CASE WHEN ? - window_start < ? THEN window_start ELSE ? END`
-    ).bind(ip, now, now, LOGIN_WINDOW_SECONDS, now, LOGIN_WINDOW_SECONDS, now).run();
-    throw new HttpError(401, "Wrong password.");
-  }
-  await env.DB.prepare("DELETE FROM login_attempts WHERE ip = ?").bind(ip).run();
-  const exp = now + SESSION_DAYS * 86400;
-  const token = exp + "." + (await hmac(sessionSecret(env), "admin:" + exp));
-  return json({ ok: true }, 200, { "set-cookie": cookieHeader(token, SESSION_DAYS * 86400, url.protocol === "https:") });
 }
 
 /* ------------------------------------------------------------------- images */

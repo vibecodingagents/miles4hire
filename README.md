@@ -19,7 +19,19 @@ Website + admin panel, hosted on **Cloudflare Workers**.
 | `/admin/` | **Admin panel** |
 
 ## Admin panel (`/admin/`)
-Log in with the `ADMIN_PASSWORD` secret.
+Everyone signs in with their own **email and password**.
+
+- **Owners** can do everything, including the **Users** tab: invite people, choose Owner or Staff, make password-reset links, switch accounts off or remove them.
+- **Staff** can manage cars, offers and options, and see analytics and campaign links.
+- **My account**: change your own name, email or password.
+
+The site can't send emails, so invites and password resets are links an owner copies and sends (WhatsApp, email). Invite links work for 7 days, reset links for 24 hours, and each works once.
+
+**First owner / locked out?** Make a one-time setup link (needs Cloudflare access):
+```bash
+CLOUDFLARE_ACCOUNT_ID=0bb7975ffecd761adb4318929a3f0401 node scripts/admin-link.mjs
+```
+Whoever opens it chooses an email and password and becomes an owner (an existing email is made an owner with the new password).
 
 - **Cars** — add, edit, hide/show, reorder, delete; upload photos; prices for 12h, 24h, 5, 10 and 30 days (30 days is optional — blank shows "On request").
 - **Offers** — % or ₹ off, for all cars / a category / one car, minimum days, start and end dates, optional promo code, show in site banner or not.
@@ -32,8 +44,8 @@ Customers pick any number of days; prices for custom lengths use the best per-da
 Bookings go to WhatsApp — there is no online payment yet.
 
 ## Setup (once)
-1. In Cloudflare: **Workers & Pages → miles4hire → Settings → Variables and Secrets** → add a **Secret** named `ADMIN_PASSWORD` (your admin password). Optionally add `SESSION_SECRET` (any long random text).
-2. Deploy command: `npx wrangler deploy` (Cloudflare's Git build runs it on every push to `main`).
+1. Make the first owner account with the setup link above.
+2. Deploy command: `npx wrangler deploy` (Cloudflare's Git build runs it on every push to `main`). Optional secret: `SESSION_SECRET` (otherwise a random signing key is kept in the database).
 
 The database and photo bucket already exist and are linked in `wrangler.jsonc`.
 
@@ -48,7 +60,7 @@ This copies `public/` into the R2 bucket under `site/` and deploys with `wrangle
 ## Local development
 ```bash
 npm install
-echo 'ADMIN_PASSWORD=choose-a-local-password' > .dev.vars
+echo LOCAL_DEV=1 > .dev.vars
 npm run dev
 ```
 Open http://localhost:8787 and http://localhost:8787/admin/.

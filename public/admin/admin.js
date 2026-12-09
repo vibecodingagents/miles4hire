@@ -9,7 +9,7 @@
   var num = function (n) { return Number(n || 0).toLocaleString("en-IN"); };
   var DUR = ["12 hours", "24 hours", "5 days", "10 days"];
 
-  var state = { cars: [], settings: { categories: [], fuels: [], transmissions: [], badges: [], whatsapp: "" }, editing: null, photo: "" };
+  var state = { cars: [], settings: { categories: [], fuels: [], transmissions: [], badges: [], whatsapp: "" }, editing: null, photo: "", me: null, users: null, link: null };
 
   /* ---------------- API ---------------- */
   function api(path, opts) {
@@ -19,7 +19,7 @@
     if (body && !(body instanceof FormData)) { headers["content-type"] = "application/json"; body = JSON.stringify(body); }
     return fetch(path, { method: opts.method || "GET", headers: headers, body: body, credentials: "same-origin" }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (data) {
-        if (r.status === 401 && path !== "/api/admin/login") { showLogin(); }
+        if (r.status === 401 && path !== "/api/admin/login" && path !== "/api/admin/account") { showLogin("Please sign in again."); }
         if (!r.ok) throw new Error(data.error || "Something went wrong (" + r.status + ").");
         return data;
       });
@@ -38,12 +38,21 @@
   /* ---------------- Login ---------------- */
   function showLogin(message) {
     $("#app").hidden = true;
+    $("#link-screen").hidden = true;
     $("#login").hidden = false;
     $("#login-error").textContent = message || "";
-    setTimeout(function () { $("#login-pass").focus(); }, 30);
+    setTimeout(function () { ($("#login-email").value ? $("#login-pass") : $("#login-email")).focus(); }, 30);
   }
-  function showApp() {
+  function setMe(user) {
+    state.me = user;
+    $("#whoami").textContent = (user.name || user.email) + " · " + (user.role === "owner" ? "Owner" : "Staff");
+    $("#whoami").title = user.email;
+    $$("[data-owner-only]").forEach(function (el) { el.hidden = user.role !== "owner"; });
+  }
+  function showApp(user) {
+    setMe(user);
     $("#login").hidden = true;
+    $("#link-screen").hidden = true;
     $("#app").hidden = false;
     loadCars();
     openTab(location.hash.replace("#", "") || "cars");
@@ -53,8 +62,8 @@
     var btn = this.querySelector("button");
     btn.disabled = true;
     $("#login-error").textContent = "";
-    api("/api/admin/login", { method: "POST", body: { password: $("#login-pass").value } })
-      .then(function () { $("#login-pass").value = ""; showApp(); })
+    api("/api/admin/login", { method: "POST", body: { email: $("#login-email").value, password: $("#login-pass").value } })
+      .then(function (res) { $("#login-pass").value = ""; showApp(res.user); })
       .catch(function (err) { $("#login-error").textContent = err.message; })
       .then(function () { btn.disabled = false; });
   });
@@ -65,7 +74,7 @@
   /* ---------------- Tabs ---------------- */
   var loaded = {};
   function openTab(name) {
-    if (!$("#tab-" + name)) name = "cars";
+    if (!$("#tab-" + name) || (name === "users" && (!state.me || state.me.role !== "owner"))) name = "cars";
     $$(".tab").forEach(function (t) { t.setAttribute("aria-selected", t.getAttribute("data-tab") === name ? "true" : "false"); });
     $$(".panel").forEach(function (p) { p.hidden = p.id !== "tab-" + name; });
     if (history.replaceState) history.replaceState(null, "", "#" + name);
@@ -73,10 +82,15 @@
     if (name === "links") { renderLinks(); loadOffers(); }
     if (name === "offers") loadOffers();
     if (name === "options") renderOptions();
+    if (name === "users") loadUsers();
+    if (name === "account") renderAccount();
     loaded[name] = true;
   }
   $$(".tab").forEach(function (t) { t.addEventListener("click", function () { openTab(t.getAttribute("data-tab")); }); });
-  window.addEventListener("hashchange", function () { if (!$("#app").hidden) openTab(location.hash.replace("#", "")); });
+  window.addEventListener("hashchange", function () {
+    if (tokenFromHash()) return showLinkScreen(tokenFromHash());
+    if (!$("#app").hidden) openTab(location.hash.replace("#", ""));
+  });
   document.addEventListener("click", function (e) {
     var g = e.target.closest("[data-goto]");
     if (g) { e.preventDefault(); openTab(g.getAttribute("data-goto")); window.scrollTo(0, 0); }
@@ -735,9 +749,247 @@
     if (u) { $("#lb-page").value = u.getAttribute("data-use"); updateLink(); $("#lb-campaign").focus(); window.scrollTo({ top: 0, behavior: "smooth" }); }
   });
 
+  /* ---------------- One-time links: set up, accept invite, reset password ---------------- */
+  function tokenFromHash() {
+    var m = location.hash.match(/^#token=([\w-]{20,100})/);
+    return m ? m[1] : "";
+  }
+  function showLinkScreen(token) {
+    $("#app").hidden = true;
+    $("#login").hidden = true;
+    fetch("/api/admin/token?t=" + encodeURIComponent(token), { credentials: "same-origin" }).then(function (r) {
+      return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "This link doesn't work."); return d; });
+    }).then(function (info) {
+      state.link = { token: token, kind: info.kind };
+      var role = info.role === "owner" ? "an owner" : "staff";
+      var copyByKind = {
+        setup: ["Create your owner account", "Set up the first admin account for Miles4Hire. You'll sign in with this email and password.", "Create account"],
+        invite: ["Join the Miles4Hire admin", "You've been invited as " + role + ". Choose a password to finish.", "Create account"],
+        reset: ["Choose a new password", "Set a new password for your admin account.", "Save new password"],
+      }[info.kind];
+      $("#link-title").textContent = copyByKind[0];
+      $("#link-intro").textContent = copyByKind[1];
+      $("#link-submit").textContent = copyByKind[2];
+      $("#link-rule").textContent = "At least " + (info.minPassword || 10) + " characters.";
+      $("#link-email-wrap").hidden = info.kind !== "setup";
+      $("#link-email").required = info.kind === "setup";
+      $("#link-email-fixed").hidden = info.kind === "setup";
+      $("#link-email-fixed").textContent = info.email || "";
+      $("#link-name-wrap").hidden = info.kind === "reset";
+      $("#link-name").required = info.kind !== "reset";
+      $("#link-name").value = info.name || "";
+      $("#link-email").value = info.email || "";
+      $("#link-pass").value = $("#link-pass2").value = "";
+      $("#link-error").textContent = "";
+      $("#link-screen").hidden = false;
+      setTimeout(function () { (info.kind === "setup" ? $("#link-email") : info.kind === "invite" ? $("#link-name") : $("#link-pass")).focus(); }, 30);
+    }).catch(function (err) {
+      if (history.replaceState) history.replaceState(null, "", "/admin/");
+      showLogin(err.message);
+    });
+  }
+  $("#link-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var err = $("#link-error");
+    var pass = $("#link-pass").value;
+    err.textContent = "";
+    if (state.link.kind === "setup" && !$("#link-email").checkValidity()) { err.textContent = "Enter a valid email address."; return; }
+    if (state.link.kind !== "reset" && !$("#link-name").value.trim()) { err.textContent = "Enter your name."; return; }
+    if (pass.length < 10) { err.textContent = "Use at least 10 characters for the password."; return; }
+    if (pass !== $("#link-pass2").value) { err.textContent = "The two passwords don't match."; return; }
+    var btn = $("#link-submit");
+    btn.disabled = true;
+    api("/api/admin/accept", { method: "POST", body: { token: state.link.token, email: $("#link-email").value, name: $("#link-name").value, password: pass } })
+      .then(function (res) {
+        var kind = state.link.kind;
+        state.link = null;
+        $("#link-pass").value = $("#link-pass2").value = "";
+        if (history.replaceState) history.replaceState(null, "", "/admin/#cars");
+        showApp(res.user);
+        toast(kind === "reset" ? "Password changed. You're signed in." : "Welcome, " + (res.user.name || res.user.email) + "! You're signed in.");
+      })
+      .catch(function (e2) { err.textContent = e2.message; })
+      .then(function () { btn.disabled = false; });
+  });
+
+  /* ---------------- Users (owners) ---------------- */
+  function loadUsers() {
+    return api("/api/admin/users").then(function (data) { state.users = data; renderUsers(); })
+      .catch(function (err) { toast(err.message, true); });
+  }
+  function initials(u) {
+    var parts = String(u.name || u.email || "?").trim().split(/[\s@._-]+/);
+    return ((parts[0] || "?").charAt(0) + (parts[1] || "").charAt(0)).toUpperCase();
+  }
+  function signedIn(s) {
+    if (!s) return "Never signed in";
+    var d = new Date(s.replace(" ", "T") + "Z");
+    return "Last signed in " + d.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+  function shortDate(sec) {
+    return new Date(sec * 1000).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  }
+  function renderUsers() {
+    var data = state.users;
+    $("#user-list").innerHTML = data.users.map(function (u) {
+      var me = u.id === data.me;
+      var label = esc(u.name || u.email);
+      return '<div class="offer-row user-row' + (u.active ? "" : " is-off") + '" data-uid="' + esc(u.id) + '">' +
+        '<div class="avatar" aria-hidden="true">' + esc(initials(u)) + '</div>' +
+        '<div><div class="offer-row__title">' + esc(u.name || "(no name)") + (me ? ' <span class="muted-inline">(you)</span>' : "") + '</div>' +
+          '<div class="offer-row__meta">' + esc(u.email) + ' · ' + esc(signedIn(u.last_login)) + '</div>' +
+          '<div class="pills"><span class="pill ' + (u.role === "owner" ? "pill--gold" : "pill--navy") + '">' + (u.role === "owner" ? "Owner" : "Staff") + '</span>' +
+          (u.active ? "" : '<span class="pill pill--off">Switched off</span>') + '</div></div>' +
+        '<div class="offer-row__actions">' +
+          '<select data-uact="role" aria-label="Access for ' + label + '"' + (me ? " disabled" : "") + '>' +
+            '<option value="staff"' + (u.role === "staff" ? " selected" : "") + '>Staff</option>' +
+            '<option value="owner"' + (u.role === "owner" ? " selected" : "") + '>Owner</option></select>' +
+          (me ? "" : '<button type="button" class="switch" role="switch" data-uact="active" aria-checked="' + (u.active ? "true" : "false") + '" aria-label="Can sign in: ' + label + '" title="' + (u.active ? "Can sign in" : "Switched off") + '"></button>') +
+          '<button type="button" class="btn btn--ghost btn--sm" data-uact="reset">Reset password</button>' +
+          (me ? "" : '<button type="button" class="icon-btn icon-btn--danger" data-uact="delete" aria-label="Remove ' + label + '" title="Remove">🗑</button>') +
+        '</div></div>';
+    }).join("");
+    $("#invite-wrap").hidden = !data.invites.length;
+    $("#invite-list").innerHTML = data.invites.map(function (i) {
+      return '<div class="offer-row user-row" data-invite="' + esc(i.id) + '" data-email="' + esc(i.email) + '" data-name="' + esc(i.name) + '" data-role="' + esc(i.role) + '">' +
+        '<div class="avatar" aria-hidden="true">✉</div>' +
+        '<div><div class="offer-row__title">' + esc(i.email) + '</div>' +
+          '<div class="offer-row__meta">Invited as ' + (i.role === "owner" ? "Owner" : "Staff") + ' · link works until ' + esc(shortDate(i.expires_at)) + '</div></div>' +
+        '<div class="offer-row__actions">' +
+          '<button type="button" class="btn btn--ghost btn--sm" data-iact="again">New link</button>' +
+          '<button type="button" class="btn btn--danger-ghost btn--sm" data-iact="cancel">Cancel invite</button>' +
+        '</div></div>';
+    }).join("");
+  }
+  function findUser(id) { return state.users.users.filter(function (u) { return u.id === id; })[0]; }
+  function editUser(u, change, revert) {
+    return api("/api/admin/users/" + encodeURIComponent(u.id), { method: "PUT", body: change })
+      .then(function () { toast("Saved."); return loadUsers(); })
+      .catch(function (err) { toast(err.message, true); if (revert) revert(); });
+  }
+  $("#user-list").addEventListener("change", function (e) {
+    var sel = e.target.closest("[data-uact=role]");
+    if (!sel) return;
+    var u = findUser(sel.closest("[data-uid]").getAttribute("data-uid"));
+    editUser(u, { role: sel.value }, function () { sel.value = u.role; });
+  });
+  $("#user-list").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-uact]");
+    if (!b) return;
+    var u = findUser(b.closest("[data-uid]").getAttribute("data-uid"));
+    var act = b.getAttribute("data-uact");
+    if (act === "active") editUser(u, { active: !u.active });
+    if (act === "reset") {
+      api("/api/admin/users/" + encodeURIComponent(u.id) + "/reset", { method: "POST" })
+        .then(function (res) { showLinkResult("reset", res, u.name); })
+        .catch(function (err) { toast(err.message, true); });
+    }
+    if (act === "delete") {
+      if (!confirm("Remove " + (u.name || u.email) + "?\n\nThey won't be able to sign in any more. To stop them for now, switch their account off instead.")) return;
+      api("/api/admin/users/" + encodeURIComponent(u.id), { method: "DELETE" })
+        .then(function () { toast("Removed."); loadUsers(); })
+        .catch(function (err) { toast(err.message, true); });
+    }
+  });
+  $("#invite-list").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-iact]");
+    if (!b) return;
+    var row = b.closest("[data-invite]");
+    if (b.getAttribute("data-iact") === "cancel") {
+      api("/api/admin/invites/" + encodeURIComponent(row.getAttribute("data-invite")), { method: "DELETE" })
+        .then(function () { toast("Invite cancelled."); loadUsers(); })
+        .catch(function (err) { toast(err.message, true); });
+    } else {
+      sendInvite({ email: row.getAttribute("data-email"), name: row.getAttribute("data-name"), role: row.getAttribute("data-role") });
+    }
+  });
+
+  var userDialog = $("#user-dialog");
+  function openUserDialog() {
+    $("#user-dialog-title").textContent = "Invite someone";
+    $("#user-body").hidden = false;
+    $("#user-result").hidden = true;
+    $("#u-submit").hidden = false;
+    $("#u-cancel").textContent = "Cancel";
+    $("#u-email").value = $("#u-name").value = "";
+    $("#u-role").value = "staff";
+    $("#u-error").textContent = "";
+    if (userDialog.showModal) userDialog.showModal(); else userDialog.setAttribute("open", "");
+    setTimeout(function () { $("#u-email").focus(); }, 30);
+  }
+  function closeUserDialog() { if (userDialog.close) userDialog.close(); else userDialog.removeAttribute("open"); }
+  $$("[data-user-close]").forEach(function (b) { b.addEventListener("click", closeUserDialog); });
+  $("#add-user").addEventListener("click", openUserDialog);
+  function sendInvite(body) {
+    return api("/api/admin/users/invite", { method: "POST", body: body })
+      .then(function (res) { showLinkResult("invite", res, body.name); loadUsers(); })
+      .catch(function (err) {
+        if (userDialog.open && !$("#user-body").hidden) $("#u-error").textContent = err.message; else toast(err.message, true);
+      });
+  }
+  $("#user-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!$("#u-email").checkValidity() || !$("#u-email").value) { $("#u-error").textContent = "Enter a valid email address."; return; }
+    var btn = $("#u-submit");
+    btn.disabled = true;
+    sendInvite({ email: $("#u-email").value, name: $("#u-name").value, role: $("#u-role").value })
+      .then(function () { btn.disabled = false; });
+  });
+  function showLinkResult(kind, res, name) {
+    var who = name || res.email;
+    var msg = kind === "invite"
+      ? "Hi " + (name || "") + ", you're invited to the Miles4Hire admin. Open this link to choose your password: " + res.link
+      : "Hi " + (name || "") + ", use this link to choose a new password for the Miles4Hire admin: " + res.link;
+    msg = msg.replace("Hi , ", "Hi, ");
+    $("#user-dialog-title").textContent = kind === "invite" ? "Invite link ready" : "Password reset link";
+    $("#u-result-text").textContent = kind === "invite"
+      ? "Send this link to " + who + ". When they open it they choose their own password and are signed in."
+      : "Send this link to " + who + ". It lets them choose a new password; their old one stops working once they do.";
+    $("#u-link").textContent = res.link;
+    $("#u-whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(msg);
+    $("#u-mail").href = "mailto:" + encodeURIComponent(res.email) + "?subject=" + encodeURIComponent(kind === "invite" ? "Your Miles4Hire admin invite" : "Reset your Miles4Hire admin password") + "&body=" + encodeURIComponent(msg);
+    $("#u-expiry").textContent = "Works once, until " + shortDate(res.expires_at) + ".";
+    $("#user-body").hidden = true;
+    $("#user-result").hidden = false;
+    $("#u-submit").hidden = true;
+    $("#u-cancel").textContent = "Done";
+    if (!userDialog.open) { if (userDialog.showModal) userDialog.showModal(); else userDialog.setAttribute("open", ""); }
+  }
+  $("#u-copy").addEventListener("click", function () { copy($("#u-link").textContent); });
+
+  /* ---------------- My account ---------------- */
+  function renderAccount() {
+    if (!state.me) return;
+    $("#acc-name").value = state.me.name || "";
+    $("#acc-email").value = state.me.email || "";
+    $("#acc-new").value = $("#acc-new2").value = $("#acc-current").value = "";
+    $("#acc-error").textContent = "";
+    $("#acc-role").textContent = "Your access: " + (state.me.role === "owner" ? "Owner" : "Staff");
+  }
+  $("#account-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var err = $("#acc-error");
+    var next = $("#acc-new").value;
+    err.textContent = "";
+    if (!$("#acc-email").checkValidity() || !$("#acc-email").value) { err.textContent = "Enter a valid email address."; return; }
+    if (next && next.length < 10) { err.textContent = "Use at least 10 characters for the new password."; return; }
+    if (next !== $("#acc-new2").value) { err.textContent = "The two new passwords don't match."; return; }
+    if (!$("#acc-current").value) { err.textContent = "Enter your current password to save changes."; return; }
+    var btn = this.querySelector("button[type=submit]");
+    btn.disabled = true;
+    api("/api/admin/account", { method: "PUT", body: { name: $("#acc-name").value, email: $("#acc-email").value, current_password: $("#acc-current").value, new_password: next } })
+      .then(function (res) { setMe(res.user); renderAccount(); toast(next ? "Saved. Your password is changed." : "Saved."); })
+      .catch(function (e2) { err.textContent = e2.message; })
+      .then(function () { btn.disabled = false; });
+  });
+
   /* ---------------- Start ---------------- */
-  fetch("/api/admin/me", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (me) {
-    if (!me.configured) return showLogin("The admin password hasn't been set up yet. See the README (ADMIN_PASSWORD).");
-    if (me.loggedIn) showApp(); else showLogin();
-  }).catch(function () { showLogin("Can't reach the server. Check your connection and reload."); });
+  function start() {
+    if (tokenFromHash()) return showLinkScreen(tokenFromHash());
+    fetch("/api/admin/me", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (me) {
+      if (me.loggedIn) return showApp(me.user);
+      showLogin(me.setupNeeded ? "This admin isn't set up yet. Open the setup link you were given to create the owner account." : "");
+    }).catch(function () { showLogin("Can't reach the server. Check your connection and reload."); });
+  }
+  start();
 })();

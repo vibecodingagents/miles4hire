@@ -19,10 +19,28 @@
     <img class="login__logo" src="/assets/img/logo.png" alt="Miles4Hire" width="185" height="26">
     <h1>Admin sign in</h1>
     <p class="muted">Manage cars, prices, options and campaign analytics.</p>
-    <label for="login-pass">Password</label>
-    <input type="password" id="login-pass" autocomplete="current-password" required>
+    <label>Email<input type="email" id="login-email" autocomplete="username" required></label>
+    <label>Password<input type="password" id="login-pass" autocomplete="current-password" required></label>
     <button type="submit" class="btn btn--gold btn--block">Sign in</button>
     <p class="form-error" id="login-error" role="alert"></p>
+    <p class="muted login__help">Forgot your password? Ask an owner for a reset link.</p>
+  </form>
+</div>
+
+<!-- ============ One-time link: set up / accept invite / reset password ============ -->
+<div class="login" id="link-screen" hidden>
+  <form class="login__card" id="link-form" novalidate>
+    <img class="login__logo" src="/assets/img/logo.png" alt="Miles4Hire" width="185" height="26">
+    <h1 id="link-title">Create your account</h1>
+    <p class="muted" id="link-intro"></p>
+    <label id="link-email-wrap">Email<input type="email" id="link-email" autocomplete="username" required></label>
+    <p class="link-email-fixed" id="link-email-fixed" hidden></p>
+    <label id="link-name-wrap">Your name<input id="link-name" autocomplete="name" maxlength="80" required></label>
+    <label>Password<input type="password" id="link-pass" autocomplete="new-password" minlength="10" required></label>
+    <label>Type the password again<input type="password" id="link-pass2" autocomplete="new-password" minlength="10" required></label>
+    <p class="muted" id="link-rule">At least 10 characters.</p>
+    <button type="submit" class="btn btn--gold btn--block" id="link-submit">Create account</button>
+    <p class="form-error" id="link-error" role="alert"></p>
   </form>
 </div>
 
@@ -37,9 +55,12 @@
         <button type="button" class="tab" role="tab" data-tab="options" aria-selected="false">Options</button>
         <button type="button" class="tab" role="tab" data-tab="analytics" aria-selected="false">Analytics</button>
         <button type="button" class="tab" role="tab" data-tab="links" aria-selected="false">Campaign links</button>
+        <button type="button" class="tab" role="tab" data-tab="users" aria-selected="false" data-owner-only hidden>Users</button>
+        <button type="button" class="tab" role="tab" data-tab="account" aria-selected="false">My account</button>
       </nav>
       <div class="topbar__actions">
         <a class="btn btn--ghost btn--sm" href="/" target="_blank" rel="noopener">View site</a>
+        <span class="whoami" id="whoami"></span>
         <button type="button" class="btn btn--ghost btn--sm" id="logout">Log out</button>
       </div>
     </div>
@@ -175,8 +196,85 @@
         <div class="table-wrap" id="car-links"></div>
       </div>
     </section>
+
+    <!-- Users (owners) -->
+    <section class="panel" id="tab-users" role="tabpanel" hidden>
+      <div class="panel__head">
+        <div>
+          <h1>Users</h1>
+          <p class="muted">People who can sign in to this admin. <strong>Owners</strong> can do everything, including managing users. <strong>Staff</strong> can manage cars, offers, options and see analytics.</p>
+        </div>
+        <button type="button" class="btn btn--gold" id="add-user">+ Invite someone</button>
+      </div>
+      <div class="offer-list" id="user-list"></div>
+      <div id="invite-wrap" hidden>
+        <h2 class="sub-head">Waiting to join</h2>
+        <div class="offer-list" id="invite-list"></div>
+      </div>
+      <p class="hint">The site can't send emails yet, so invites and password resets are links: copy one and send it by WhatsApp or email. Invite links work for 7 days, reset links for 24 hours, and each works once.</p>
+    </section>
+
+    <!-- My account -->
+    <section class="panel" id="tab-account" role="tabpanel" hidden>
+      <div class="panel__head">
+        <div>
+          <h1>My account</h1>
+          <p class="muted">Change your name, sign-in email or password.</p>
+        </div>
+      </div>
+      <form class="card account-form" id="account-form" novalidate>
+        <div class="field-grid">
+          <label>Name<input id="acc-name" autocomplete="name" maxlength="80"></label>
+          <label>Email<input type="email" id="acc-email" autocomplete="username"></label>
+          <label>New password <span class="muted-inline">(leave empty to keep it)</span><input type="password" id="acc-new" autocomplete="new-password" minlength="10"></label>
+          <label>Type the new password again<input type="password" id="acc-new2" autocomplete="new-password" minlength="10"></label>
+          <label class="span-2">Current password <i>*</i><input type="password" id="acc-current" autocomplete="current-password" required></label>
+        </div>
+        <p class="form-error" id="acc-error" role="alert"></p>
+        <div class="account-form__foot">
+          <span class="muted" id="acc-role"></span>
+          <button type="submit" class="btn btn--gold">Save changes</button>
+        </div>
+      </form>
+    </section>
   </main>
 </div>
+
+<!-- ============ Invite ============ -->
+<dialog class="dialog dialog--narrow" id="user-dialog" aria-labelledby="user-dialog-title">
+  <form class="editor" id="user-form" method="dialog" novalidate>
+    <div class="editor__head">
+      <h2 id="user-dialog-title">Invite someone</h2>
+      <button type="button" class="icon-btn" data-user-close aria-label="Close">&times;</button>
+    </div>
+    <div class="editor__body" id="user-body">
+      <label>Email <i>*</i><input type="email" id="u-email" required placeholder="name@example.com"></label>
+      <label>Name<input id="u-name" maxlength="80" placeholder="Optional — they can change it"></label>
+      <label>Access
+        <select id="u-role">
+          <option value="staff">Staff — cars, offers, options, analytics</option>
+          <option value="owner">Owner — everything, including users</option>
+        </select>
+      </label>
+      <p class="form-error" id="u-error" role="alert"></p>
+    </div>
+    <div class="editor__body" id="user-result" hidden>
+      <p id="u-result-text"></p>
+      <code class="link-box" id="u-link"></code>
+      <div class="link-actions">
+        <button type="button" class="btn btn--gold" id="u-copy">Copy link</button>
+        <a class="btn btn--ghost" id="u-whatsapp" href="#" target="_blank" rel="noopener">Send on WhatsApp</a>
+        <a class="btn btn--ghost" id="u-mail" href="#">Send by email</a>
+      </div>
+      <p class="muted" id="u-expiry"></p>
+    </div>
+    <div class="editor__foot">
+      <span class="spacer"></span>
+      <button type="button" class="btn btn--ghost" data-user-close id="u-cancel">Cancel</button>
+      <button type="submit" class="btn btn--gold" id="u-submit">Create invite link</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- ============ Car editor ============ -->
 <dialog class="dialog" id="car-dialog" aria-labelledby="car-dialog-title">

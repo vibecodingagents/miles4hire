@@ -262,3 +262,25 @@ td .name { color: var(--ink); font-weight: 500; white-space: normal; }
   .offer-row__value { font-size: 16px; }
   .offer-row__actions { grid-column: 1 / -1; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 10px; }
 }
+
+/* ---------- Accounts ---------- */
+.login__help { font-size: 13px; margin: 0; }
+.link-email-fixed { margin: 0; padding: 10px 12px; background: var(--bg-alt); border-radius: 4px; font-size: 14px; color: var(--ink); word-break: break-all; }
+.whoami { align-self: center; font-size: 13px; color: var(--muted); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub-head { font-family: var(--serif); font-size: 24px; font-weight: 600; margin: 32px 0 12px; }
+.user-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 15px; background: var(--gold-soft); color: #6f5714; }
+.offer-row.is-off .avatar { background: #ece9e3; color: var(--muted); }
+.user-row select { height: 36px; padding: 0 30px 0 10px; font-size: 13px; width: auto; }
+.dialog--narrow { width: min(520px, calc(100vw - 24px)); }
+.link-box { display: block; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; word-break: break-all; }
+.link-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.account-form { max-width: 720px; }
+.account-form__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+.muted-inline { color: var(--muted); font-weight: 400; }
+@media (max-width: 900px) { .whoami { display: none; } }
+@media (max-width: 640px) {
+  .user-row { grid-template-columns: 40px minmax(0, 1fr); }
+  .user-row .offer-row__actions { grid-column: 1 / -1; flex-wrap: wrap; }
+  .account-form .field-grid { grid-template-columns: 1fr; }
+}
