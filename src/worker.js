@@ -40,6 +40,7 @@ const IMAGE_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "we
 const SETTING_KEYS = ["categories", "fuels", "transmissions", "badges", "whatsapp"];
 const TRACK_METRICS = new Set(["session", "pageview", "car_view", "book_open", "book_send", "whatsapp", "call", "contact_send", "offer_used"]);
 const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|headless|lighthouse|pingdom|monitor|curl|wget|python|axios|node-fetch/i;
+const PRIMARY_HOST = "miles4hire.in";
 const STATIC_PAGES = ["/", "/fleet", "/pricing", "/offers", "/about", "/contact"];
 const DURATION_LABELS = ["12 Hours", "24 Hours", "5 Days", "10 Days"];
 
@@ -47,6 +48,16 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+    // One address for the site: http -> https, www and workers.dev -> https://miles4hire.in
+    const host = url.hostname;
+    const toPrimary = host === "www." + PRIMARY_HOST || host.endsWith(".workers.dev");
+    if ((url.protocol === "http:" && host !== "localhost" && host !== "127.0.0.1") || toPrimary) {
+      const target = new URL(url);
+      target.protocol = "https:";
+      if (toPrimary) target.hostname = PRIMARY_HOST;
+      target.port = "";
+      return Response.redirect(target.toString(), request.method === "GET" || request.method === "HEAD" ? 301 : 308);
+    }
     try {
       if (path.startsWith("/api/")) return await handleApi(request, env, url, ctx);
       if (path.startsWith("/img/")) return await serveImage(request, env, url);

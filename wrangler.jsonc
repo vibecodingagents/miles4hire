@@ -4,6 +4,12 @@
   "name": "miles4hire",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "miles4hire.in", "custom_domain": true },
+    { "pattern": "www.miles4hire.in", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",

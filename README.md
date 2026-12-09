@@ -38,7 +38,7 @@ Bookings go to WhatsApp — there is no online payment yet.
 The database and photo bucket already exist and are linked in `wrangler.jsonc`.
 
 ## Deploying from this computer / an agent
-Live site: https://miles4hire.raghavendramarena.workers.dev (Cloudflare account "Raghavendra Paid account").
+Live site: https://miles4hire.in (www, http and the old workers.dev address all redirect there). Cloudflare account "Raghavendra Paid account".
 
 ```bash
 CLOUDFLARE_ACCOUNT_ID=0bb7975ffecd761adb4318929a3f0401 scripts/deploy-r2.sh
