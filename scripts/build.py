@@ -663,7 +663,7 @@ lp_body = f'''
   <div class="container lp-hero__grid">
     <div class="lp-hero__text">
       <span class="eyebrow">For car owners in Bangalore</span>
-      <h1>Earn from your car when you're not using it</h1>
+      <h1>Attach Your Car &amp; Earn More Money in Bangalore!!</h1>
       <p>List your car with Miles4Hire, Bangalore's self-drive rental. We find the renters and handle the bookings. You choose when your car is available.</p>
       <ul class="lp-points">
         <li>{CHECK}<span>Extra income every month from a car that would otherwise sit parked</span></li>
@@ -760,7 +760,7 @@ lp_footer = f'''</main>
 </body>
 </html>
 '''
-_lyc_title = "List Your Car — Earn with Miles4Hire Self-Drive, Bangalore"
+_lyc_title = "Attach Your Car & Earn More Money in Bangalore!!"
 _lyc_desc = "Own a car in Bangalore? List it on Miles4Hire and earn when you're not using it. We find verified renters and handle the bookings. Send your car details today."
 SEO_PAGES.append({"page": "list", "path": PAGE_PATHS["list"], "title": _lyc_title, "description": _lyc_desc})
 open(OUT + "list-your-car.html", "w").write(head(_lyc_title, _lyc_desc, "list") + lp_header + lp_body + lp_footer)
