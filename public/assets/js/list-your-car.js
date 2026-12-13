@@ -46,6 +46,14 @@
     return lines.join("\n");
   }
 
+  // "HSR Layout" -> "HSR Layout, Bangalore"; "bangalore" -> "Bangalore"; "Indiranagar, Bengaluru" stays as typed
+  function cityText(area) {
+    area = String(area || "").trim();
+    if (/^(bangalore|bengaluru|blr)$/i.test(area)) return "Bangalore";
+    if (/\b(bangalore|bengaluru|blr)\b/i.test(area)) return area;
+    return area ? area + ", Bangalore" : "Bangalore";
+  }
+
   function sendToZoho() {
     var names = zoho.fields || [];
     var name = val("o-name"), mobile = val("o-mobile"), email = val("o-email");
@@ -56,7 +64,7 @@
     set(/^last[ _]?name$/i, last);
     if (!set(/^mobile$/i, mobile)) set(/^phone$/i, mobile);
     set(/^e-?mail$/i, email);
-    set(/city$/i, val("o-area") + ", Bangalore");
+    set(/city$/i, cityText(val("o-area")));
     set(/^company$/i, val("o-car"));                          // free plan: no custom fields, so Company holds the car model
     set(/^description$/i, details());
 
