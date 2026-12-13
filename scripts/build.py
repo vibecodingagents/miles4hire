@@ -138,7 +138,7 @@ PRICING_CARDS = "".join(pricing_card(c) for c in ORDERED)
 
 
 SITE = "https://miles4hire.in"
-PAGE_PATHS = {"home": "/", "fleet": "/fleet", "pricing": "/pricing", "offers": "/offers", "about": "/about", "contact": "/contact"}
+PAGE_PATHS = {"home": "/", "fleet": "/fleet", "pricing": "/pricing", "offers": "/offers", "about": "/about", "contact": "/contact", "list": "/list-your-car"}
 BUSINESS_LD = json.dumps({
     "@context": "https://schema.org", "@type": "AutoRental", "name": "Miles4Hire",
     "description": "Self-drive car rental in Bangalore: hatchbacks, sedans, SUVs and 7-seaters by the hour, day, week or month.",
@@ -631,6 +631,140 @@ contact = f'''
 page("contact.html", "Contact — Miles4Hire Self-Drive Car Rental Bangalore",
      "Call or WhatsApp +91 70220 83769, email support@miles4hire.com, or send us a message. Open Mon–Sun, 7 AM – 10 PM.",
      "contact", contact)
+
+# ---------------------------------------------------------------- LIST YOUR CAR (stand-alone landing page)
+# Its own slim header and footer: no site menu, so it works as a landing page for ads.
+# Only this page's form sends leads to Zoho CRM (set up in Admin → Options → Zoho CRM form).
+years = "".join(f"<option>{y}</option>" for y in range(2026, 2011, -1)) + "<option>2011 or older</option>"
+owner_faqs = [
+    ("How much can I earn?", "It depends on your car, its condition and how many days it is available. Share your details and we'll give you an estimate before you decide anything."),
+    ("Do I have to list my car full time?", "No. Tell us which days suit you: weekdays, weekends, a few weeks a month, or full time."),
+    ("Who drives my car?", "Customers who have shown a valid driving licence and ID to our team before they get the keys."),
+    ("What happens after I send the form?", "Our team calls or WhatsApps you to talk through your car, the availability you want and the next steps. Nothing is agreed until you say yes."),
+]
+owner_faq_html = "".join(f'''<div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">{q}{CHEV}</button><div class="faq-a"><div><p>{a}</p></div></div></div>''' for q, a in owner_faqs)
+docs = ["Registration certificate (RC)", "Valid insurance policy", "Pollution (PUC) certificate", "Recent service record"]
+docs_html = "".join(f"<li>{CHECK}<span>{d}</span></li>" for d in docs)
+
+lp_header = f'''<header class="site-header lp-header">
+  <div class="container">
+    <a class="brand" href="index.html" aria-label="Miles4Hire home"><img src="assets/img/logo.png" alt="Miles4Hire" width="185" height="26"></a>
+    <div class="header-actions">
+      <a class="btn btn--ghost lp-header__wa" href="https://wa.me/917022083769?text=Hi%20Miles4Hire%2C%20I%27d%20like%20to%20list%20my%20car." target="_blank" rel="noopener">{CHAT}<span>WhatsApp us</span></a>
+      <a class="btn btn--gold" href="#list-form">List my car</a>
+    </div>
+  </div>
+</header>
+<main id="main">
+'''
+
+lp_body = f'''
+<section class="lp-hero">
+  <div class="container lp-hero__grid">
+    <div class="lp-hero__text">
+      <span class="eyebrow">For car owners in Bangalore</span>
+      <h1>Earn from your car when you're not using it</h1>
+      <p>List your car with Miles4Hire, Bangalore's self-drive rental. We find the renters and handle the bookings. You choose when your car is available.</p>
+      <ul class="lp-points">
+        <li>{CHECK}<span>Extra income every month from a car that would otherwise sit parked</span></li>
+        <li>{CHECK}<span>Renters show a valid driving licence and ID before they get the keys</span></li>
+        <li>{CHECK}<span>Full time, weekends only, or a few weeks a month: your choice</span></li>
+        <li>{CHECK}<span>Bookings and customer calls handled by our team</span></li>
+      </ul>
+      <a class="btn btn--gold lp-hero__cta" href="#list-form">Get started {ARROW}</a>
+    </div>
+
+    <div class="lp-form-card" id="list-form">
+      <h2>Tell us about your car</h2>
+      <p class="lp-form-card__sub">Takes a minute. Our team will get back to you.</p>
+      <form class="form lp-form" id="owner-form" novalidate>
+        <div class="full"><label for="o-name">Full name <i>*</i></label><input id="o-name" autocomplete="name" maxlength="80" placeholder="Rahul Sharma" required></div>
+        <div><label for="o-mobile">Mobile number <i>*</i></label><input id="o-mobile" type="tel" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="98765 43210" required></div>
+        <div><label for="o-email">Email</label><input id="o-email" type="email" autocomplete="email" maxlength="100" placeholder="rahul@example.com"></div>
+        <div class="full"><label for="o-area">Your area in Bangalore <i>*</i></label><input id="o-area" autocomplete="address-level3" maxlength="80" placeholder="e.g. Indiranagar" required></div>
+        <div class="full"><label for="o-car">Car make and model <i>*</i></label><input id="o-car" maxlength="80" placeholder="e.g. Hyundai Creta SX" required></div>
+        <div><label for="o-year">Registration year <i>*</i></label><select id="o-year" required><option value="">Select year</option>{years}</select></div>
+        <div><label for="o-km">Kilometres driven</label><select id="o-km"><option value="">Select</option><option>Under 20,000 km</option><option>20,000 – 50,000 km</option><option>50,000 – 80,000 km</option><option>80,000 – 1,20,000 km</option><option>Over 1,20,000 km</option></select></div>
+        <div><label for="o-fuel">Fuel</label><select id="o-fuel"><option>Petrol</option><option>Diesel</option><option>Petrol + CNG</option><option>Electric</option><option>Hybrid</option></select></div>
+        <div><label for="o-trans">Transmission</label><select id="o-trans"><option>Manual</option><option>Automatic</option></select></div>
+        <div class="full"><label for="o-avail">When can you list it?</label><select id="o-avail"><option>Full time</option><option>Weekdays only</option><option>Weekends only</option><option>A few weeks a month</option><option>Not sure yet</option></select></div>
+        <div class="full"><label for="o-msg">Anything else we should know?</label><textarea id="o-msg" maxlength="1000" placeholder="Condition, colour, insurance expiry, best time to call…"></textarea></div>
+        <div class="lp-hp" aria-hidden="true"><label for="o-website">Leave this empty</label><input id="o-website" tabindex="-1" autocomplete="off"></div>
+        <label class="full lp-consent"><input type="checkbox" id="o-consent" required> <span>I agree that Miles4Hire may call, WhatsApp or email me about listing my car.</span></label>
+        <div class="full"><button type="submit" class="btn btn--gold lp-submit" id="o-submit">Send my car details {ARROW}</button></div>
+        <p class="form-error full" id="o-error" role="alert"></p>
+      </form>
+      <div class="lp-done" id="o-done" hidden tabindex="-1">
+        <span class="lp-done__icon">{CHECK}</span>
+        <h3>Thank you! We've got your details.</h3>
+        <p id="o-done-text">Our team will call or WhatsApp you soon about listing your car.</p>
+        <a class="btn btn--ghost" href="https://wa.me/917022083769?text=Hi%20Miles4Hire%2C%20I%20just%20sent%20my%20car%20details%20on%20your%20website." target="_blank" rel="noopener">{CHAT} Chat with us now</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <span class="eyebrow">How it works</span>
+    <h2 class="section-title">From Parked to Earning in 4 Steps</h2>
+    <div class="steps">
+      <div class="step reveal"><div class="step__num">01</div><h3>Share your car details</h3><p>Fill in the short form on this page. It takes about a minute.</p></div>
+      <div class="step reveal"><div class="step__num">02</div><h3>Talk to our team</h3><p>We get in touch to understand your car, the days you want to list it and what you can expect to earn.</p></div>
+      <div class="step reveal"><div class="step__num">03</div><h3>Inspection and paperwork</h3><p>We check the car and its documents, and agree the terms with you before anything starts.</p></div>
+      <div class="step reveal"><div class="step__num">04</div><h3>Start earning</h3><p>Your car goes on Miles4Hire. We handle the bookings and keep you updated.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--cream">
+  <div class="container lp-two">
+    <div>
+      <span class="eyebrow">Keep these ready</span>
+      <h2>Documents we'll ask for</h2>
+      <p class="lp-two__lead">Having these handy makes the first call quicker.</p>
+      <ul class="lp-docs">{docs_html}</ul>
+    </div>
+    <div class="faq lp-faq">
+      <h2>Questions from car owners</h2>
+      {owner_faq_html}
+    </div>
+  </div>
+</section>
+
+<section class="cta-light">
+  <div class="container">
+    <h2>Ready to list your car?</h2>
+    <p>Send your details now, or message us on WhatsApp.</p>
+    <div class="cta-light__actions">
+      <a class="btn btn--gold" href="#list-form">List my car {ARROW}</a>
+      <a class="btn btn--ghost" href="https://wa.me/917022083769?text=Hi%20Miles4Hire%2C%20I%27d%20like%20to%20list%20my%20car." target="_blank" rel="noopener">{CHAT} WhatsApp us</a>
+    </div>
+  </div>
+</section>
+'''
+
+_cookie = re.search(r'<div class="cookie".*?\n</div>\n', FOOTER, re.S).group(0)
+lp_footer = f'''</main>
+<footer class="lp-footer">
+  <div class="container">
+    <span>© <span id="year">2026</span> Miles4Hire · Self-drive car rental, Bangalore</span>
+    <span><a href="index.html">miles4hire.in</a> · <a href="tel:+917022083769">+91 70220 83769</a></span>
+  </div>
+</footer>
+
+{_cookie}
+<script src="assets/js/cars.js"></script>
+<script src="assets/js/main.js"></script>
+<script src="assets/js/list-your-car.js"></script>
+</body>
+</html>
+'''
+_lyc_title = "List Your Car — Earn with Miles4Hire Self-Drive, Bangalore"
+_lyc_desc = "Own a car in Bangalore? List it on Miles4Hire and earn when you're not using it. We find verified renters and handle the bookings. Send your car details today."
+SEO_PAGES.append({"page": "list", "path": PAGE_PATHS["list"], "title": _lyc_title, "description": _lyc_desc})
+open(OUT + "list-your-car.html", "w").write(head(_lyc_title, _lyc_desc, "list") + lp_header + lp_body + lp_footer)
+
 # ---------------------------------------------------------------- CAR PAGE TEMPLATE (filled in by src/worker.js)
 def absolutize(html):
     """Root-relative links, because car pages live at /cars/<id>."""
@@ -805,6 +939,7 @@ ASSETS = {
     "assets/css/styles.css": "assets/css/styles.css",
     "assets/js/main.js": "assets/js/main.js",
     "assets/js/cars.js": "assets/js/cars.js",
+    "assets/js/list-your-car.js": "assets/js/list-your-car.js",
     "/admin/admin.css": "admin/admin.css",
     "/admin/admin.js": "admin/admin.js",
 }

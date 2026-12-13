@@ -119,6 +119,7 @@
     try { if (navigator.sendBeacon && navigator.sendBeacon("/api/track", body)) return; } catch (e) { /* fall through */ }
     try { fetch("/api/track", { method: "POST", body: body, keepalive: true, headers: { "content-type": "text/plain" } }); } catch (e) { /* ignore */ }
   }
+  window.M4H_TRACK = track;   // used by list-your-car.js
   var IS_404 = document.body.getAttribute("data-page") === "404";
   if (NEW_VISIT && !IS_404) track("session", PAGE);
   if (!IS_404) track("pageview", PAGE);

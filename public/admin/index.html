@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/admin/admin.css?v=4e51a9e4ad">
+<link rel="stylesheet" href="/admin/admin.css?v=3c6b3363ee">
 </head>
 <body>
 
@@ -118,6 +118,26 @@
         <div class="card"><h2>Fuel types</h2><p class="muted">e.g. Petrol, Diesel, Petrol / CNG.</p><div class="chips-edit" data-list="fuels"></div></div>
         <div class="card"><h2>Transmissions</h2><p class="muted">e.g. Manual, Automatic, Manual / Auto.</p><div class="chips-edit" data-list="transmissions"></div></div>
         <div class="card"><h2>Badges</h2><p class="muted">The label on a car's photo. “Popular” shows orange, “Adventure” navy, others gold.</p><div class="chips-edit" data-list="badges"></div></div>
+        <div class="card zoho-card" id="zoho-card">
+          <h2>Zoho CRM form <span class="pill" id="zoho-status">Not connected</span></h2>
+          <p class="muted">Leads from the <a href="/list-your-car" target="_blank" rel="noopener">List your car</a> page go to Zoho CRM as Leads. No other part of the website uses Zoho. Until a form is connected, that page sends the details on WhatsApp instead.</p>
+          <div id="zoho-info"></div>
+          <details class="zoho-how">
+            <summary>How to get the code from Zoho CRM</summary>
+            <ol class="small">
+              <li>In Zoho CRM, open <strong>Setup</strong> (gear icon) → <strong>Developer Hub</strong> → <strong>Webforms</strong>, choose <strong>Leads</strong> and click <strong>Create Form</strong>.</li>
+              <li>Drag in these fields: <strong>First Name, Last Name, Mobile, Email, City, Description</strong>. The website fills them in; car details go into Description.</li>
+              <li>Leave <strong>captcha off</strong> (the website has its own spam check). Optional: add <strong>Lead Source</strong> as a hidden field.</li>
+              <li>Click <strong>Next</strong>, then <strong>Save</strong>. Under <strong>Embed options</strong> choose <strong>Source code</strong> and copy all of it.</li>
+              <li>Paste it below and click <strong>Connect form</strong>.</li>
+            </ol>
+          </details>
+          <label class="zoho-code">Web form source code<textarea id="zoho-code" rows="4" spellcheck="false" placeholder="&lt;!-- Note : ... --&gt; &lt;div id='crmWebToEntityForm' ... &lt;/form&gt;"></textarea></label>
+          <div class="zoho-actions">
+            <button type="button" class="btn btn--gold btn--sm" id="zoho-connect">Connect form</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="zoho-disconnect" hidden>Disconnect</button>
+          </div>
+        </div>
         <div class="card"><h2>WhatsApp number</h2><p class="muted">Where booking requests are sent. Include the country code, e.g. 917022083769.</p>
           <input id="opt-whatsapp" inputmode="numeric" autocomplete="off" aria-label="WhatsApp number"></div>
       </div>
@@ -396,6 +416,6 @@
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/admin/admin.js?v=d3de66414f"></script>
+<script src="/admin/admin.js?v=0980a1c54d"></script>
 </body>
 </html>

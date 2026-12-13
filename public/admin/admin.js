@@ -81,7 +81,7 @@
     if (name === "analytics") loadStats();
     if (name === "links") { renderLinks(); loadOffers(); }
     if (name === "offers") loadOffers();
-    if (name === "options") renderOptions();
+    if (name === "options") { renderOptions(); renderZoho(); }
     if (name === "users") loadUsers();
     if (name === "seo") loadSeo();
     if (name === "account") renderAccount();
@@ -359,7 +359,7 @@
   $("#f-slug").addEventListener("blur", function () { if (!this.readOnly) { this.value = slugify(this.value); updateCarSeo(); } });
 
   /* ---------------- SEO tab ---------------- */
-  var PAGE_NAMES = { home: "Home", fleet: "Fleet", pricing: "Pricing", offers: "Offers", about: "About", contact: "Contact" };
+  var PAGE_NAMES = { home: "Home", fleet: "Fleet", pricing: "Pricing", offers: "Offers", about: "About", contact: "Contact", list: "List your car" };
   state.seoDefaults = null;
   function loadSeo() {
     var defaults = state.seoDefaults ? Promise.resolve(state.seoDefaults)
@@ -407,6 +407,49 @@
     if (!b) return;
     var f = b.closest(".seo-page");
     if (confirm("Go back to the built-in title and description for this page?")) saveSeoPage(f, "", "");
+  });
+
+  /* ---------------- Zoho CRM form (List your car page) ---------------- */
+  var ZOHO_WANTED = [["First Name", /^first[ _]?name$/i], ["Last Name", /^last[ _]?name$/i], ["Mobile", /^(mobile|phone)$/i],
+    ["Email", /^e-?mail$/i], ["City", /city$/i], ["Description", /^description$/i]];
+  function renderZoho() {
+    var z = state.settings && state.settings.zoho;
+    var on = !!(z && z.action);
+    $("#zoho-status").textContent = on ? "Connected" : "Not connected";
+    $("#zoho-status").className = "pill " + (on ? "pill--on" : "pill--off");
+    $("#zoho-disconnect").hidden = !on;
+    $("#zoho-connect").textContent = on ? "Replace form" : "Connect form";
+    if (!on) { $("#zoho-info").innerHTML = ""; return; }
+    var fields = z.fields || [];
+    var rows = ZOHO_WANTED.map(function (w) {
+      var ok = fields.some(function (f) { return w[1].test(f); });
+      return '<li class="' + (ok ? "ok" : "miss") + '">' + (ok ? "✓ " : "✗ ") + esc(w[0]) + "</li>";
+    }).join("");
+    var missDesc = !fields.some(function (f) { return /^description$/i.test(f); });
+    var noLast = !fields.some(function (f) { return /^last[ _]?name$/i.test(f); });
+    $("#zoho-info").innerHTML =
+      '<p class="small">Connected to <strong>' + esc(z.host) + "</strong> on " + esc(String(z.connected_at || "").slice(0, 10)) + ". Fields the website fills in:</p>" +
+      '<ul class="zoho-fields">' + rows + "</ul>" +
+      (noLast ? '<p class="form-error">This form has no Last Name field. Zoho needs it for every lead: add it in Zoho and connect the form again.</p>' : "") +
+      (missDesc ? '<p class="form-error">No Description field: the car details (model, year, km…) won\'t reach Zoho. Add Description in Zoho and connect again.</p>' : "") +
+      (z.captcha ? '<p class="form-error">This form has a captcha switched on, so Zoho will refuse leads from the website. Turn the captcha off in Zoho and connect again.</p>' : "");
+  }
+  $("#zoho-connect").addEventListener("click", function () {
+    var code = $("#zoho-code").value.trim();
+    if (!code) { toast("Paste the web form's source code from Zoho first.", true); $("#zoho-code").focus(); return; }
+    var btn = this; btn.disabled = true;
+    api("/api/admin/zoho", { method: "PUT", body: { code: code } }).then(function (res) {
+      state.settings.zoho = res.zoho;
+      $("#zoho-code").value = "";
+      renderZoho();
+      toast("Zoho form connected. Leads from the List your car page now go to Zoho CRM.");
+    }).catch(function (err) { toast(err.message, true); }).then(function () { btn.disabled = false; });
+  });
+  $("#zoho-disconnect").addEventListener("click", function () {
+    if (!confirm("Disconnect the Zoho form?\n\nThe List your car page will send details on WhatsApp instead.")) return;
+    api("/api/admin/zoho", { method: "DELETE" }).then(function () {
+      delete state.settings.zoho; renderZoho(); toast("Zoho form disconnected.");
+    }).catch(function (err) { toast(err.message, true); });
   });
 
   /* ---------------- Offers ---------------- */
@@ -613,7 +656,8 @@
       ["Booking requests", num(t.book_send), "sent on WhatsApp", true],
       ["WhatsApp & call clicks", num((t.whatsapp || 0) + (t.call || 0)), num(t.whatsapp) + " WhatsApp · " + num(t.call) + " calls"],
       ["Booking rate", pct(t.book_send || 0, t.session || 0), "requests per visit"],
-      ["All enquiries", num(leads), "bookings, chats, calls, messages"]
+      ["All enquiries", num(leads), "bookings, chats, calls, messages"],
+      ["Car owner leads", num(t.owner_lead), "from the List your car page"]
     ];
     $("#kpis").innerHTML = kpis.map(function (k) {
       return '<div class="kpi' + (k[3] ? " kpi--lead" : "") + '"><small>' + esc(k[0]) + "</small><strong>" + esc(k[1]) + "</strong><span>" + esc(k[2]) + "</span></div>";
@@ -810,7 +854,7 @@
   function slug(s) { return String(s).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40); }
   function renderLinks() {
     var sel = $("#lb-page"), cur = sel.value;
-    var pages = [["/", "Home page"], ["/fleet", "Fleet page"], ["/pricing", "Pricing page"]]
+    var pages = [["/", "Home page"], ["/fleet", "Fleet page"], ["/pricing", "Pricing page"], ["/list-your-car", "List your car (car owners)"]]
       .concat(state.cars.filter(function (c) { return c.active; }).map(function (c) { return ["/cars/" + c.id, "Car: " + c.name]; }));
     sel.innerHTML = pages.map(function (p) { return '<option value="' + esc(p[0]) + '">' + esc(p[1]) + "</option>"; }).join("");
     if (cur) sel.value = cur;

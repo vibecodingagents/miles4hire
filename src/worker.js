@@ -41,11 +41,11 @@ import { handleAuthApi, requireUser } from "./auth.js";
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" };
 const SETTING_KEYS = ["categories", "fuels", "transmissions", "badges", "whatsapp"];
-const TRACK_METRICS = new Set(["session", "pageview", "car_view", "book_open", "book_send", "whatsapp", "call", "contact_send", "offer_used"]);
+const TRACK_METRICS = new Set(["session", "pageview", "car_view", "book_open", "book_send", "whatsapp", "call", "contact_send", "offer_used", "owner_lead"]);
 const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|headless|lighthouse|pingdom|monitor|curl|wget|python|axios|node-fetch/i;
 const PRIMARY_HOST = "miles4hire.in";
 const SITE = "https://" + PRIMARY_HOST; // the one address search engines should index
-const STATIC_PAGES = ["/", "/fleet", "/pricing", "/offers", "/about", "/contact"];
+const STATIC_PAGES = ["/", "/fleet", "/pricing", "/offers", "/about", "/contact", "/list-your-car"];
 const DURATION_LABELS = ["12 Hours", "24 Hours", "5 Days", "10 Days"];
 
 async function route(request, env, ctx) {
@@ -234,6 +234,19 @@ async function handleApi(request, env, url, ctx) {
   // ---- admin only below
   if (!path.startsWith("/api/admin/")) throw new HttpError(404, "Not found.");
   await requireUser(request, env);
+
+  // ---- Zoho CRM web form (only the List your car page uses it)
+  if (path === "/api/admin/zoho" && method === "PUT") {
+    const { code } = await readJson(request);
+    const zoho = parseZohoForm(code);
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('zoho', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .bind(JSON.stringify(zoho)).run();
+    return json({ zoho });
+  }
+  if (path === "/api/admin/zoho" && method === "DELETE") {
+    await env.DB.prepare("DELETE FROM settings WHERE key = 'zoho'").run();
+    return json({ ok: true });
+  }
 
   // ---- SEO for the main pages
   if (path === "/api/admin/seo" && method === "GET") {
@@ -494,7 +507,7 @@ async function getStats(env, url) {
     all(`SELECT metric, SUM(count) AS n FROM stats WHERE ${where} GROUP BY metric`),
     all(`SELECT day, metric, SUM(count) AS n FROM stats WHERE ${where} AND metric IN ('session', 'book_send', 'whatsapp', 'call') GROUP BY day, metric ORDER BY day`),
     // Campaign table always lists every source, so you can compare them side by side.
-    all(`SELECT source, metric, SUM(count) AS n FROM stats WHERE day >= ? AND metric IN ('session', 'car_view', 'book_open', 'book_send', 'whatsapp', 'call', 'contact_send') GROUP BY source, metric`, [from]),
+    all(`SELECT source, metric, SUM(count) AS n FROM stats WHERE day >= ? AND metric IN ('session', 'car_view', 'book_open', 'book_send', 'whatsapp', 'call', 'contact_send', 'owner_lead') GROUP BY source, metric`, [from]),
     all(`SELECT item, metric, SUM(count) AS n FROM stats WHERE ${where} AND metric IN ('car_view', 'book_open', 'book_send') GROUP BY item, metric`),
     all(`SELECT item, SUM(count) AS n FROM stats WHERE ${where} AND metric = 'pageview' GROUP BY item ORDER BY n DESC LIMIT 15`),
   ]);
@@ -582,9 +595,54 @@ async function serveSiteFile(request, env, url) {
   return new Response(request.method === "HEAD" ? null : obj.body, { headers });
 }
 
+/* ------------------------------------------------- Zoho CRM web form */
+
+const ZOHO_HOSTS = /^crm\.zoho\.(in|com|eu|com\.au|jp|com\.cn|sa|ca|uk)$/;
+
+function tagAttrs(tag) {
+  const out = {};
+  tag.replace(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g, (m, k, a, b) => { out[k.toLowerCase()] = a ?? b; return m; });
+  return out;
+}
+
+/**
+ * Read the "Source code" of a Zoho CRM web form: where it posts, its hidden keys and the names of
+ * its fields. The website's own form on /list-your-car then posts leads to Zoho in the same way.
+ */
+function parseZohoForm(code) {
+  code = String(code ?? "");
+  if (!code.trim()) throw new HttpError(400, "Paste the web form's source code from Zoho CRM.");
+  if (code.length > 200000) throw new HttpError(400, "That code is too long. Copy only the web form's source code.");
+  const formTag = code.match(/<form\b[^>]*>/i);
+  if (!formTag) throw new HttpError(400, "No form found in that code. In Zoho, copy the whole \"Source code\" of the web form.");
+  let url;
+  try { url = new URL(tagAttrs(formTag[0]).action || ""); } catch { url = null; }
+  if (!url || url.protocol !== "https:" || !ZOHO_HOSTS.test(url.hostname) || !/^\/crm\/WebTo(Lead|Contact)Form$/.test(url.pathname)) {
+    throw new HttpError(400, "That isn't a Zoho CRM web form. Use a Leads web form from Zoho CRM (Setup → Developer Hub → Webforms).");
+  }
+  const hidden = {}, fields = [];
+  let captcha = false;
+  for (const m of code.matchAll(/<(input|textarea|select)\b[^>]*>/gi)) {
+    const a = tagAttrs(m[0]);
+    const name = String(a.name || "").slice(0, 80);
+    if (!name) continue;
+    const type = String(a.type || "text").toLowerCase();
+    if (/captcha|enterdigest/i.test(name)) { captcha = true; continue; }
+    // Zoho marks its own keys (xnQsjsdp, xmIwtLD, actionType, returnURL…) as text boxes with display:none
+    const invisible = type === "hidden" || /display\s*:\s*none/i.test(a.style || "");
+    if (m[1].toLowerCase() === "input" && invisible) hidden[name] = String(a.value ?? "").slice(0, 500);
+    else if (!["submit", "reset", "button", "image"].includes(type) && name !== "aG9vbmV5cG90" && !fields.includes(name)) fields.push(name);
+  }
+  if (!Object.keys(hidden).some((k) => /^xnQsjsdp$|^xmIwtLD$/.test(k))) {
+    throw new HttpError(400, "That code is missing Zoho's form keys. Copy the full \"Source code\", not the link or iframe.");
+  }
+  if (Object.keys(hidden).length > 40 || fields.length > 80) throw new HttpError(400, "That form has too many fields.");
+  return { action: url.toString(), host: url.hostname, hidden, fields, captcha, connected_at: new Date().toISOString() };
+}
+
 /* ------------------------------------------------- editable page SEO */
 
-const PAGE_KEYS = { "/": "home", "/fleet": "fleet", "/pricing": "pricing", "/offers": "offers", "/about": "about", "/contact": "contact" };
+const PAGE_KEYS = { "/": "home", "/fleet": "fleet", "/pricing": "pricing", "/offers": "offers", "/about": "about", "/contact": "contact", "/list-your-car": "list" };
 let seoCache = { at: 0, rows: null };
 
 async function pageSeo(env, key) {

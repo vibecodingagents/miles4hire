@@ -688,3 +688,62 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   .offer-bar__text { flex-basis: 100%; }
   .offer-bar__close { position: absolute; right: 12px; top: 8px; }
 }
+
+/* ---------------- List your car (stand-alone landing page) ---------------- */
+.lp-header .header-actions { gap: 10px; }
+.lp-header__wa { gap: 8px; }
+.lp-header__wa svg { width: 18px; height: 18px; }
+.lp-hero { padding: 64px 0 96px; background: linear-gradient(180deg, var(--bg-cream), var(--bg) 85%); border-bottom: 1px solid var(--line); }
+.lp-hero__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 64px; align-items: start; }
+.lp-hero__text { padding-top: 24px; }
+.lp-hero h1 { font-size: clamp(38px, 5vw, 60px); line-height: 1.05; margin-top: 14px; }
+.lp-hero__text > p { margin-top: 20px; font-size: 17px; max-width: 520px; }
+.lp-points { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 14px; }
+.lp-points li, .lp-docs li { display: flex; gap: 12px; align-items: flex-start; color: var(--ink); }
+.lp-points svg, .lp-docs svg { flex: none; width: 22px; height: 22px; padding: 4px; border-radius: 50%; background: var(--gold-soft); color: var(--gold-dark); margin-top: 1px; }
+.lp-hero__cta { margin-top: 32px; }
+.lp-form-card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 32px; box-shadow: 0 24px 60px -30px rgba(20, 20, 20, .25); scroll-margin-top: 96px; }
+.lp-form-card h2 { font-size: 30px; }
+.lp-form-card__sub { margin-top: 6px; font-size: 14px; color: var(--muted); }
+.lp-form { margin-top: 24px; gap: 16px; }
+.lp-form textarea { height: 96px; }
+.lp-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.form label.lp-consent { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 13px; color: var(--text); margin: 0; cursor: pointer; }
+.lp-consent input { width: 18px !important; height: 18px !important; flex: none; margin-top: 1px; accent-color: var(--gold-dark); }
+.lp-submit { width: 100%; justify-content: center; }
+.lp-submit.is-busy { opacity: .7; pointer-events: none; }
+.form-error { color: #b4541a; font-size: 13px; margin: 0; }
+.form-error:empty { display: none; }
+.lp-done { text-align: center; padding: 24px 8px 8px; outline: none; }
+.lp-done__icon { display: inline-flex; width: 56px; height: 56px; border-radius: 50%; background: var(--gold-soft); color: var(--gold-dark); align-items: center; justify-content: center; }
+.lp-done__icon svg { width: 28px; height: 28px; }
+.lp-done h3 { margin-top: 16px; font-size: 24px; }
+.lp-done p { margin: 10px auto 24px; max-width: 360px; }
+.lp-done .btn svg { width: 18px; height: 18px; }
+.lp-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 64px; align-items: start; }
+.lp-two h2 { font-size: clamp(30px, 3.4vw, 40px); margin-top: 10px; }
+.lp-two__lead { margin-top: 12px; }
+.lp-docs { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 14px; }
+.lp-faq { max-width: none; margin: 0; }
+.cta-light__actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 36px; }
+.cta-light__actions .btn { margin-top: 0; }
+.cta-light__actions .btn svg { width: 18px; height: 18px; }
+.lp-footer { border-top: 1px solid var(--line); padding: 28px 0; font-size: 13px; color: var(--muted); }
+.lp-footer .container { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lp-footer a { color: var(--ink); }
+@media (max-width: 960px) {
+  .lp-hero { padding: 40px 0 64px; }
+  .lp-hero__grid, .lp-two { grid-template-columns: 1fr; gap: 40px; }
+  .lp-hero__text { padding-top: 0; }
+}
+@media (max-width: 960px) {
+  .lp-header .header-actions .btn { display: inline-flex; }
+}
+@media (max-width: 640px) {
+  .lp-header .header-actions .btn { height: 44px; padding: 0 16px; font-size: 14px; }
+  .lp-header__wa span { display: none; }
+  .lp-header__wa { width: 44px; padding: 0; justify-content: center; }
+  .lp-form-card { padding: 24px 18px; border-radius: 16px; }
+  .lp-form { grid-template-columns: 1fr; }
+  .lp-hero__cta { display: none; }
+}
