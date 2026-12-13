@@ -6,10 +6,15 @@
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () { /* the site works without it */ });
   });
 
-  var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-  if (standalone) { document.documentElement.classList.add("is-app"); return; }
+  var KEY = "m4h-app-banner", INSTALLED = "m4h-app-installed", IOS_SHOWN = "m4h-app-ios-hint";
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
 
-  var KEY = "m4h-app-banner";
+  // Opened from the home screen: it's installed, so never offer it again
+  var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  if (standalone) { set(INSTALLED, "1"); document.documentElement.classList.add("is-app"); return; }
+  if (get(INSTALLED)) return;
+
   var ua = navigator.userAgent;
   var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var deferred = null;
@@ -31,15 +36,14 @@
     ".footer-app:hover{background:rgba(201,166,70,.12)}";
   document.head.appendChild(css);
 
-  function dismissed() {
-    try { return Date.now() - Number(localStorage.getItem(KEY) || 0) < 14 * 864e5; } catch (e) { return false; }
-  }
-  function remember() { try { localStorage.setItem(KEY, String(Date.now())); } catch (e) { /* ignore */ } }
+  function dismissed() { return Date.now() - Number(get(KEY) || 0) < 14 * 864e5; }
+  function remember() { set(KEY, String(Date.now())); }
+  function installed() { set(INSTALLED, "1"); deferred = null; hide(); footerButton(false); }
 
   var SHARE = '<svg class="app-share" viewBox="0 0 14 16" aria-hidden="true"><path d="M7 1v9M3.5 4.5 7 1l3.5 3.5M2 7.5V15h10V7.5" fill="none" stroke="#2b7cf6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   function banner(text, button) {
-    if (document.getElementById("app-banner")) return;
+    if (document.getElementById("app-banner") || get(INSTALLED)) return;
     var el = document.createElement("div");
     el.className = "app-banner";
     el.id = "app-banner";
@@ -68,7 +72,9 @@
   function install() {
     if (deferred) {
       deferred.prompt();
-      deferred.userChoice.then(function () { deferred = null; hide(); footerButton(false); }).catch(function () {});
+      deferred.userChoice.then(function (c) {
+        if (c && c.outcome === "accepted") installed(); else { deferred = null; hide(); }
+      }).catch(function () {});
     } else if (ios) {
       hide();
       banner("Tap " + SHARE + " <b>Share</b>, then <b>Add to Home Screen</b>.", "");
@@ -99,12 +105,20 @@
     footerButton(true);
     if (!dismissed()) setTimeout(function () { banner("Book faster from your home screen.", "Install"); }, 2500);
   });
-  window.addEventListener("appinstalled", function () { deferred = null; hide(); footerButton(false); });
+  window.addEventListener("appinstalled", installed);
 
-  // iPhone / iPad (Safari has no install button, so show how to do it)
+  // Android Chrome: ask the browser whether the app is already on this phone
+  if (navigator.getInstalledRelatedApps) {
+    navigator.getInstalledRelatedApps().then(function (apps) { if (apps && apps.length) installed(); }).catch(function () {});
+  }
+
+  // iPhone / iPad: Safari can't tell a website whether it was added to the home screen,
+  // so the "how to install" tip is shown only once per phone, never again.
   if (ios) {
     footerButton(true);
-    if (!dismissed()) setTimeout(function () {
+    if (!get(IOS_SHOWN)) setTimeout(function () {
+      if (get(INSTALLED)) return;
+      set(IOS_SHOWN, "1");
       banner("Tap " + SHARE + " <b>Share</b>, then <b>Add to Home Screen</b>.", "");
     }, 2500);
   }
