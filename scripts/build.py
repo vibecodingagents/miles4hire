@@ -163,10 +163,21 @@ def seo_extra(page, og_image):
     return out
 
 
+APP_TAGS = """
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/assets/img/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Miles4Hire">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">"""
+
+
 def head(title, desc, page, extra="", og_image="assets/img/hero-car.jpg", root=""):
     if not og_image.startswith(("http", "%%")):
         og_image = SITE + "/" + og_image.lstrip("/")
     extra = seo_extra(page, og_image) + extra
+    if page != "list":  # the List your car page is left exactly as it is
+        extra += APP_TAGS
     return f'''<!DOCTYPE html>
 <html lang="en-IN">
 <head>
@@ -301,6 +312,7 @@ FOOTER = f'''</main>
 
 <script src="assets/js/cars.js"></script>
 <script src="assets/js/main.js"></script>
+<script src="assets/js/pwa.js"></script>
 </body>
 </html>
 '''
@@ -929,6 +941,48 @@ with open(OUT + "admin/seo-pages.json", "w") as f:
     json.dump(sorted(SEO_PAGES, key=lambda p: order.index(p["page"]) if p["page"] in order else 99), f, ensure_ascii=False, indent=1)
 
 
+# ---------------------------------------------------------------- app: "You're offline" page (saved on the phone by sw.js)
+open(OUT + "offline.html", "w").write('''<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You're offline — Miles4Hire</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#faf9f6">
+<link rel="icon" href="/assets/img/favicon.png">
+<style>
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%}
+  body{display:flex;align-items:center;justify-content:center;padding:24px;background:#faf9f6;color:#2b3a4f;
+    font:16px/1.55 "DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center}
+  .box{max-width:380px;width:100%;padding:36px 26px 30px;background:#fff;border:1px solid #eee6cf;border-top:4px solid #c9a646;
+    border-radius:18px;box-shadow:0 12px 34px rgba(43,58,79,.08)}
+  .logo{width:185px;height:auto;margin-bottom:26px}
+  .icon{width:58px;height:58px;margin:0 auto 16px;border-radius:50%;background:#f1e9d2;display:flex;align-items:center;justify-content:center}
+  h1{font:600 30px/1.15 "Cormorant Garamond",Georgia,serif;margin-bottom:10px}
+  p{color:#5c5a52;font-size:15px}
+  button{margin-top:24px;height:46px;padding:0 30px;border:0;border-radius:999px;background:#c9a646;color:#fff;
+    font:600 15px inherit;font-family:inherit;cursor:pointer}
+  button:hover{background:#b08f33}
+  small{display:block;margin-top:18px;color:#8a877d;font-size:13px}
+</style>
+</head>
+<body>
+<main class="box">
+  <img class="logo" src="/assets/img/logo.png" alt="Miles4Hire" width="185" height="26">
+  <div class="icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#b08f33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.3a5 5 0 0 1 7 0M12 20h.01"/><path d="M3 3l18 18"/></svg></div>
+  <h1>You're offline</h1>
+  <p>Please check your internet connection and try again. Pages you opened before will still work.</p>
+  <button type="button" onclick="location.reload()">Try again</button>
+  <small>Miles4Hire · Self-drive car rental · Bangalore</small>
+</main>
+<script>window.addEventListener("online",function(){location.reload()})</script>
+</body>
+</html>
+''')
+
+
 # ---------------------------------------------------------------- cache-busting
 # Give scripts and stylesheets a ?v=<content hash> so browsers fetch the new file as soon as it changes.
 import glob
@@ -940,6 +994,7 @@ ASSETS = {
     "assets/js/main.js": "assets/js/main.js",
     "assets/js/cars.js": "assets/js/cars.js",
     "assets/js/list-your-car.js": "assets/js/list-your-car.js",
+    "assets/js/pwa.js": "assets/js/pwa.js",
     "/admin/admin.css": "admin/admin.css",
     "/admin/admin.js": "admin/admin.js",
 }
