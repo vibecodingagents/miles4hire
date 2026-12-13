@@ -57,6 +57,7 @@
     if (!set(/^mobile$/i, mobile)) set(/^phone$/i, mobile);
     set(/^e-?mail$/i, email);
     set(/city$/i, val("o-area") + ", Bangalore");
+    set(/^company$/i, val("o-car"));                          // free plan: no custom fields, so Company holds the car model
     set(/^description$/i, details());
 
     var target = "zoho-frame-" + Date.now();

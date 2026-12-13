@@ -410,7 +410,7 @@
   });
 
   /* ---------------- Zoho CRM form (List your car page) ---------------- */
-  var ZOHO_WANTED = [["First Name", /^first[ _]?name$/i], ["Last Name", /^last[ _]?name$/i], ["Mobile", /^(mobile|phone)$/i],
+  var ZOHO_WANTED = [["First Name", /^first[ _]?name$/i], ["Last Name", /^last[ _]?name$/i], ["Mobile", /^(mobile|phone)$/i], ["Company (car model)", /^company$/i],
     ["Email", /^e-?mail$/i], ["City", /city$/i], ["Description", /^description$/i]];
   function renderZoho() {
     var z = state.settings && state.settings.zoho;
